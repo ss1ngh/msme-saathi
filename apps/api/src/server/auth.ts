@@ -7,6 +7,7 @@
  */
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { db } from "../db";
 import { env } from "../env";
 
 declare module "fastify" {
@@ -51,6 +52,8 @@ export async function requireSession(req: FastifyRequest, reply: FastifyReply) {
   if (!id) return reply.code(401).send({ error: "invalid_session", message: "Missing or invalid session token. Call POST /v1/sessions." });
   req.sessionId = id;
   req.actor = "user";
+  // Any authenticated app request counts as activity for "active users" on the dashboard.
+  await db.session.updateMany({ where: { id }, data: { lastSeenAt: new Date() } });
 }
 
 /* ---------- dashboard ---------- */

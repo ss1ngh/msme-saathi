@@ -72,7 +72,6 @@ export default async function appRoutes(app: FastifyInstance) {
   app.get("/session", { preHandler: requireSession, schema: { tags: ["app"], summary: "This device's state: consent, profile, docs, plan, case", security: sessionAuth } }, async (req, reply) => {
     const st = await sessionState(req.sessionId!);
     if (!st) return reply.code(404).send({ error: "unknown_session" });
-    await db.session.update({ where: { id: req.sessionId! }, data: { lastSeenAt: new Date() } });
     return st;
   });
 
@@ -154,11 +153,12 @@ export default async function appRoutes(app: FastifyInstance) {
     { preHandler: [requireSession, rateLimit(30)], schema: { tags: ["app"], summary: "Speech to text (multipart field 'audio', m4a/wav, ≤30 s). 503 if no STT provider is configured", security: sessionAuth, querystring: { type: "object", properties: { lang: S.lang } }, consumes: ["multipart/form-data"] } },
     async (req, reply) => {
       const lang = langOf((req.query as { lang?: string }).lang);
-      const stt = getSTT();
-      if (!stt) return reply.code(503).send({ error: "stt_unavailable", message: "Voice input is not configured on the server (set STT_PROVIDER and its key). Please type instead." });
+      // Drain the multipart upload before replying 503; an early response can surface as a network error on Android.
       const f = await req.file({ limits: { fileSize: 3_000_000 } });
       if (!f) return reply.code(400).send({ error: "no_audio" });
       const buf = await f.toBuffer();
+      const stt = getSTT();
+      if (!stt) return reply.code(503).send({ error: "stt_unavailable", message: "Voice input is not configured on the server (set STT_PROVIDER and its key). Please type instead." });
       const t0 = Date.now();
       try {
         const raw = (await stt.transcribe(buf, f.mimetype, lang)).trim();

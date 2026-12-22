@@ -156,19 +156,25 @@ class AzureTTS implements TTS {
  * or Azure OpenAI Whisper in Central India.                                                                 */
 class WhisperSTT implements STT {
   provider = "openai_compatible_whisper";
-  model = env("WHISPER_MODEL", "whisper-1");
+  model = env("WHISPER_MODEL", "whisper-large-v3");
   async transcribe(audio: Bytes, mime: string, lang: Lang): Promise<string> {
-    // Auto-detect the spoken language (no language pin, no prompt). Language/script detection happens in /v1/stt.
-    void lang;
-    return this.call(audio, mime, this.model);
+    const pinned = lang === "hi" ? "hi" : undefined;
+    const text = await this.call(audio, mime, this.model, pinned);
+    // Hindi speech is sometimes auto-detected as Urdu and returned in Urdu script; retry pinned to Hindi.
+    if (lang !== "hi" && /[\u0600-\u06FF]/.test(text)) {
+      const hiText = await this.call(audio, mime, this.model, "hi");
+      if (hiText && !/[\u0600-\u06FF]/.test(hiText)) return hiText;
+    }
+    return text;
   }
-  private async call(audio: Bytes, mime: string, model: string): Promise<string> {
+  private async call(audio: Bytes, mime: string, model: string, language?: string): Promise<string> {
     const fd = new FormData();
     const ext = /wav/.test(mime) ? "wav" : /webm/.test(mime) ? "webm" : /mpeg|mp3/.test(mime) ? "mp3" : "m4a";
     fd.append("file", new Blob([new Uint8Array(audio)], { type: mime || "audio/m4a" }), "speech." + ext);
     fd.append("model", model);
     fd.append("temperature", "0");
     fd.append("response_format", "json");
+    if (language) fd.append("language", language);
     const headers: Record<string, string> = {};
     if (env("WHISPER_API_KEY")) headers.authorization = "Bearer " + env("WHISPER_API_KEY");
     const r = await fetch(`${env("WHISPER_BASE_URL").replace(/\/$/, "")}/audio/transcriptions`, { method: "POST", headers, body: fd, signal: AbortSignal.timeout(TIMEOUT) });

@@ -25,7 +25,7 @@ export interface DocOutcome {
 export async function applyReading(docId: string, r: OcrResult, method: string, lang: Lang, t0: number): Promise<DocOutcome> {
   const doc = await db.document.findUniqueOrThrow({ where: { id: docId } });
   const sessionId = doc.sessionId;
-  const masked = maskFields({ name: r.name, period: r.period, last4: r.last4 });
+  const masked = maskFields({ ...(r.fields ?? {}), name: r.name, period: r.period, last4: r.last4 });
   let card: Card;
   let status: DocOutcome["status"];
   let label: string;

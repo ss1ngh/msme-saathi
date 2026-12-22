@@ -20,6 +20,14 @@ const dateQ = (v: unknown) => {
   return isNaN(d.getTime()) ? undefined : d;
 };
 
+/** Start of the current calendar day in IST (UTC+5:30, no DST). */
+export function startOfDayIST(now: Date): Date {
+  const istMs = now.getTime() + 330 * 60_000;
+  const ist = new Date(istMs);
+  const utcMidnight = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  return new Date(utcMidnight - 330 * 60_000);
+}
+
 export function systemInfo() {
   return {
     api_version: "v1",
@@ -87,42 +95,88 @@ export default async function dashboardRoutes(app: FastifyInstance) {
     return metrics({ since: dateQ(q.since), until: dateQ(q.until), partner: q.partner || undefined });
   });
 
-  app.get("/sessions", { ...auth, schema: { tags: ["dashboard"], summary: "Sessions (no names; district only)", security: dashAuth, querystring: { type: "object", properties: { partner: S.partner, limit: { type: "integer" }, since: { type: "string" } } } } }, async (req) => {
-    const q = req.query as Record<string, string>;
-    const rows = await db.session.findMany({
-      where: { ...(q.partner ? { partner: q.partner } : {}), ...(dateQ(q.since) ? { createdAt: { gte: dateQ(q.since) } } : {}) },
-      orderBy: { createdAt: "desc" },
-      take: Math.min(1000, Number(q.limit) || 200),
-      include: { profile: { select: { stage: true, sector: true, district: true, udyam: true } }, _count: { select: { messages: true, documents: true, cases: true } }, consents: { where: { withdrawnAt: null }, select: { id: true } } },
-    });
+  app.get("/totals", { ...auth, schema: { tags: ["dashboard"], summary: "Programme totals computed in the database: users, active users (5 min / since IST midnight), documents uploaded, conversations", security: dashAuth } }, async () => {
+    const now = new Date();
+    const [users, activeLast5Min, activeSinceIstMidnight, documentsUploaded, conversations] = await Promise.all([
+      db.session.count(),
+      db.session.count({ where: { lastSeenAt: { gte: new Date(now.getTime() - 5 * 60_000) } } }),
+      db.session.count({ where: { lastSeenAt: { gte: startOfDayIST(now) } } }),
+      db.document.count({ where: { NOT: { typ: "cashflow", status: "template" } } }),
+      db.session.count({ where: { messages: { some: {} } } }),
+    ]);
     return {
-      sessions: rows.map((s) => ({
-        id: s.id,
-        created_at: s.createdAt.toISOString(),
-        last_seen_at: s.lastSeenAt.toISOString(),
-        lang: s.lang,
-        partner_channel: s.partner,
-        source: s.source,
-        consent_active: s.consents.length > 0,
-        profile: s.profile ? { ...s.profile, district: s.profile.district.split(",")[0].trim() } : null,
-        counts: s._count,
-      })),
+      generated_at: now.toISOString(),
+      totals: {
+        users,
+        active_last_5_min: activeLast5Min,
+        active_since_midnight_ist: activeSinceIstMidnight,
+        documents_uploaded: documentsUploaded,
+        conversations,
+      },
     };
   });
 
-  app.get("/sessions/:id", { ...auth, schema: { tags: ["dashboard"], summary: "One session: profile, conversation, masked documents, plan, cases", security: dashAuth } }, async (req, reply) => {
+  app.get("/sessions", { ...auth, schema: { tags: ["dashboard"], summary: "Sessions with profile name, last seen, counts (paginated)", security: dashAuth, querystring: { type: "object", properties: { partner: S.partner, limit: { type: "integer" }, page: { type: "integer", minimum: 1 }, page_size: { type: "integer", minimum: 1, maximum: 1000 }, since: { type: "string" } } } } }, async (req) => {
+    const q = req.query as Record<string, string>;
+    const page = Math.max(1, Number(q.page) || 1);
+    const pageSize = Math.min(1000, Math.max(1, Number(q.page_size) || Number(q.limit) || 200));
+    const where = { ...(q.partner ? { partner: q.partner } : {}), ...(dateQ(q.since) ? { createdAt: { gte: dateQ(q.since) } } : {}) };
+    const [total, rows] = await Promise.all([
+      db.session.count({ where }),
+      db.session.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { profile: { select: { name: true, stage: true, sector: true, district: true, udyam: true } }, _count: { select: { messages: true, documents: true, cases: true } }, consents: { select: { withdrawnAt: true } } },
+      }),
+    ]);
+    return {
+      sessions: rows.map((s) => {
+        const consentActive = s.consents.some((c) => c.withdrawnAt === null);
+        return {
+          id: s.id,
+          created_at: s.createdAt.toISOString(),
+          last_seen_at: s.lastSeenAt.toISOString(),
+          lang: s.lang,
+          partner_channel: s.partner,
+          source: s.source,
+          consent_active: consentActive,
+          data_deleted: !consentActive && s.consents.length > 0,
+          profile: s.profile ? { ...s.profile, district: s.profile.district.split(",")[0].trim() } : null,
+          counts: s._count,
+        };
+      }),
+      total,
+      page,
+      page_size: pageSize,
+      total_pages: Math.ceil(total / pageSize),
+    };
+  });
+
+  app.get("/sessions/:id", { ...auth, schema: { tags: ["dashboard"], summary: "One session: profile, conversation, masked documents, plan, cases. Pass ?open=1 when a counsellor opens the session so the audit log records it once, not on every poll.", security: dashAuth, querystring: { type: "object", properties: { open: { type: "string" } } } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const st = await sessionState(id);
     if (!st) return reply.code(404).send({ error: "not_found" });
-    const [messages, documents] = await Promise.all([
+    const [messages, documents, consents, session] = await Promise.all([
       db.message.findMany({ where: { sessionId: id }, orderBy: { createdAt: "asc" } }),
       db.document.findMany({ where: { sessionId: id }, orderBy: { createdAt: "asc" } }),
+      db.consent.findMany({ where: { sessionId: id }, select: { withdrawnAt: true } }),
+      db.session.findUnique({ where: { id }, select: { lastSeenAt: true } }),
     ]);
-    await audit({ actor: req.actor, action: "dashboard", step: "view_session", result: id, sessionId: id });
+    const consentActive = consents.some((c) => c.withdrawnAt === null);
+    if ((req.query as Record<string, string>).open === "1") {
+      await audit({ actor: req.actor, action: "dashboard", step: "view_session", result: id, sessionId: id });
+    }
     return {
       ...st,
+      data_deleted: !consentActive && consents.length > 0,
+      last_seen_at: session?.lastSeenAt.toISOString() ?? null,
       conversation: messages.map((m) => ({ id: m.id, role: m.role, text: m.text, channel: m.channel, lang: m.lang, intent: m.intent, decision: m.decision, payload: m.payload ? JSON.parse(m.payload) : null, created_at: m.createdAt.toISOString() })),
-      documents: documents.map((d) => ({ id: d.id, type: d.typ, status: d.status, method: d.method, confidence: d.confidence, masked_fields: JSON.parse(d.maskedFields), mime: d.mime, size_bytes: d.sizeBytes, file_stored: !!d.filePath, created_at: d.createdAt.toISOString(), expires_at: d.expiresAt.toISOString() })),
+      // Only accepted (recognised) documents belong on the dashboard.
+      documents: documents
+        .filter((d) => d.status === "recognised")
+        .map((d) => ({ id: d.id, type: d.typ, status: d.status, method: d.method, confidence: d.confidence, masked_fields: JSON.parse(d.maskedFields), mime: d.mime, size_bytes: d.sizeBytes, file_stored: !!d.filePath, created_at: d.createdAt.toISOString(), expires_at: d.expiresAt.toISOString() })),
     };
   });
 
@@ -167,6 +221,25 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       publish(`case:${id}`, { kind: "status" });
       publish("cases", { caseId: id, status: u.status });
       return caseView(u);
+    },
+  );
+
+  app.delete(
+    "/cases/:id",
+    { ...auth, schema: { tags: ["dashboard"], summary: "Delete a case and its escalation records", security: dashAuth } },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const c = await db.case.findUnique({ where: { id } });
+      if (!c) return reply.code(404).send({ error: "not_found" });
+      await db.$transaction([
+        db.caseMessage.deleteMany({ where: { caseId: id } }),
+        db.event.deleteMany({ where: { caseId: id } }),
+        db.case.delete({ where: { id } }),
+      ]);
+      await audit({ sessionId: c.sessionId, actor: req.actor, action: "case", step: "delete", result: id });
+      publish(`case:${id}`, { kind: "status" });
+      publish("cases", { caseId: id, deleted: true });
+      return { ok: true, id };
     },
   );
 

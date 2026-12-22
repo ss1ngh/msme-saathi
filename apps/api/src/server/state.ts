@@ -108,14 +108,9 @@ export function referralCard(c: { id: string; owner: string; sla: string; lang: 
 }
 
 export async function createCase(sessionId: string, question: string, lang: Lang, channel: string) {
-  const open = await db.case.findFirst({ where: { sessionId, status: { in: ["open", "in_progress"] } }, orderBy: { createdAt: "desc" } });
   const s = await getSession(sessionId);
   const p = profileOf(s);
   const who = pickCounsellor(p, s?.partner || "A", lang);
-  if (open) {
-    // One live case at a time: reuse it rather than spawning duplicates.
-    return { caseId: open.id, reused: true, card: referralCard(open, who.role, who.sla) };
-  }
   const docs = await docsOf(sessionId, p);
   const keys = docKeys(p);
   const caseId = await newCaseId();

@@ -36,6 +36,8 @@ export interface OcrResult {
   name?: string;
   period?: string;
   last4?: string;
+  /** Extra type-specific details (e.g. industry, enterprise_type). Masked again before storage. */
+  fields?: Record<string, string>;
 }
 
 export interface OCR {

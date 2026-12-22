@@ -112,12 +112,13 @@
         }
       },
       "eas": {
-        "projectId": "14be07c6-a2be-4793-873b-f61597da2422"
+        "projectId": "3356d4ee-1be4-466c-a108-6ece141e4a94"
       }
     },
     "experiments": {
       "typedRoutes": false,
       "reactCompiler": true
-    }
+    },
+    "owner": "ss1ngh"
   }
 }

@@ -16,7 +16,7 @@
     "reset-demo": "tsx scripts/reset-demo.ts",
     "counsellor": "tsx scripts/counsellor-cli.ts",
     "openapi": "npm run openapi -w @saathi/api",
-    "test": "vitest run && tsx tests/requirements.spec.ts",
+    "test": "vitest run",
     "test:unit": "vitest run",
     "test:requirements": "tsx tests/requirements.spec.ts",
     "typecheck": "tsc -p packages/shared && tsc -p apps/api && npm run typecheck -w @saathi/mobile",

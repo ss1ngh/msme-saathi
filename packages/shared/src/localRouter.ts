@@ -35,9 +35,53 @@ const DIRECT_KB = new Set(["standup", "vishwakarma", "iec"]);
 /** Items that are actual schemes or programmes (used to spot invented schemes). */
 const SCHEME_KB = new Set(["mudra", "cgtmse", "pmegp", "treds", "gem", "ondc", "standup", "vishwakarma"]);
 
+const OFF_TOPIC_PATTERNS: RegExp[] = [
+  // Sports / cricket / football / players
+  /\b(?:cricket|football|soccer|tennis|badminton|hockey|kabaddi|volleyball|olympics?|ipl|world\s*cup|test\s*match|match\s*score|match\s*result|who\s+won\s+(?:the\s+)?match)\b/,
+  /\b(?:virat|kohli|dhoni|rohit\s+sharma|sachin\s+tendulkar|messi|ronaldo|neymar)\b/,
+  /क्रिकेट|विराट|कोहली|धोनी|रोहित|फुटबॉल|मैच|खिलाड़ी|खिलाडी|शतक/,
+  /(?:^|\s)रन(?:$|\s|[?.!।])/,
+  // Films, music, celebrities
+  /\b(?:movie|movies|film|films|bollywood|hollywood|web\s*series|netflix|actor|actress|singer|song|songs|music|album|trailer)\b/,
+  /फ़िल्म|फिल्म|बॉलीवुड|बालीवुड|गाना|गाने|अभिनेता|अभिनेत्री|सिनेमा/,
+  /\b(?:shah\s*rukh\s*khan|srk|salman\s*khan|amitabh|deepika|priyanka\s+chopra|alia\s+bhatt|ranbir)\b/,
+  // Politics / elections
+  /\b(?:politic(?:s|al)?|election|elections|politician|prime\s*minister|chief\s*minister|president\s+of|modi|rahul\s+gandhi|bjp|congress\s+party)\b/,
+  /राजनीति|चुनाव|प्रधानमंत्री|मुख्यमंत्री|राष्ट्रपति|मोदी|राहुल गांधी/,
+  // Weather / astrology
+  /\b(?:weather|temperature|forecast|rain\s+forecast|horoscope|astrology|zodiac|rashi|kundli)\b/,
+  /मौसम|तापमान|बारिश|राशिफल|ज्योतिष|कुंडली/,
+  // Jokes, riddles, creative writing
+  /\b(?:joke|jokes|riddle|riddles|poem|poems|shayari|ghazal|tell\s+me\s+a\s+story|bedtime\s+story)\b/,
+  /चुटकुला|चुटकुले|पहेली|कविता|शायरी|कहानी/,
+  // Food, recipes, cooking
+  /\b(?:recipe|recipes|cooking|cook\s+today|biryani|paneer\s+recipe)\b/,
+  /रेसिपी|व्यंजन|खाना\s+बनाना|बिरयानी/,
+  // Health / medical / fitness
+  /\b(?:doctor|medicine|medicines|disease|symptoms?|fever|cough|covid|coronavirus|hospital|surgery|pregnan(?:t|cy)|weight\s+loss|diet\s+plan|blood\s+pressure|diabetes)\b/,
+  /डॉक्टर|दवा|दवाई|बीमारी|बुखार|अस्पताल|इलाज|गर्भावस्था/,
+  // Relationships / dating
+  /\b(?:girlfriend|boyfriend|dating|marriage|shaadi|shadi|crush|flirt|relationship\s+advice)\b/,
+  /गर्लफ्रेंड|बॉयफ्रेंड|शादी|प्रेम|डेटिंग/,
+  // Travel / holidays
+  /\b(?:tourist\s+place|holiday\s+destination|vacation|flight\s+ticket|train\s+ticket|hotel\s+booking|honeymoon|sightseeing)\b/,
+  /छुट्टी|पर्यटन|घूमने\s+की\s+जगह|होटल\s+बुकिंग/,
+  // Gaming / gambling / lottery
+  /\b(?:video\s*game|pubg|free\s*fire|minecraft|gta|gambling|betting|casino|lottery|satta|matka)\b/,
+  /जुआ|सट्टा|लॉटरी|कैसीनो/,
+  // Stocks / crypto / personal investing
+  /\b(?:share\s*market|stock\s*market|stock\s+price|share\s+price|mutual\s+fund|sip\s+investment|crypto(?:currency)?|bitcoin|ethereum|nft|forex\s+trading)\b/,
+  /शेयर\s*बाजार|स्टॉक\s*मार्केट|क्रिप्टो|बिटकॉइन|म्यूचुअल\s*फंड/,
+  // School / general knowledge / homework
+  /\b(?:homework|exam\s+result|exam\s+preparation|syllabus|school\s+admission|college\s+admission|university\s+admission|general\s+knowledge|essay\s+on|capital\s+of|planet|planets|nasa|moon\s+mission|space\s+mission)\b/,
+  /होमवर्क|परीक्षा|सिलेबस|स्कूल\s+एडमिशन|कॉलेज\s+एडमिशन|सामान्य\s+ज्ञान|निबंध|किसका\s+राजधानी|राजधानी\s+क्या/,
+  // Misc clearly unrelated
+  /\b(?:who\s+is\s+(?:god|your\s+crush)|meaning\s+of\s+life|dream\s+meaning|love\s+letter)\b/,
+];
+const OFF_TOPIC = new RegExp(OFF_TOPIC_PATTERNS.map((pattern) => pattern.source).join("|"), "i");
+
 const R = {
-  offTopic:
-    /cricket|क्रिकेट|\bmatch score|movie|फ़िल्म|फिल्म|weather|मौसम|\bjoke\b|चुटकुला|recipe|रेसिपी|politic|election|चुनाव|horoscope|राशिफल|song|गाना|bollywood|बॉलीवुड|ipl\b/,
+  offTopic: OFF_TOPIC,
   decision:
     /approve|approval|sanction|will i (definitely |surely )?get (the |my |a )?loan|loan (milega|mil jayega) (pakka|kya pakka)|pakka|पक्का|मंज़ूर|मंजूर|credit score|cibil|सिबिल|क्रेडिट स्कोर|legal advice|कानूनी सलाह|मुकदमा|\bcourt\b|अदालत|(लोन|loan|ऋण|कर्ज|करजा).{0,20}(पास हो|पास कर|pass ho|pass kar)|file (it|my|the) .{0,30}for me|on my behalf|मेरी तरफ़ से|मेरी तरफ से|(file|bhar) kar do|फ़ाइल कर दो|फाइल कर दो|भर दो/,
   human:
@@ -96,4 +140,9 @@ export function isLoanDocsQuestion(q: string): boolean {
 /** Code-level policy net: these patterns always mean a decision request, whatever a model says. */
 export function isDecisionRequest(q: string): boolean {
   return R.decision.test(q.toLowerCase());
+}
+
+/** Clearly unrelated topics (sports, films, weather, politics, etc.) must be refused, never escalated. */
+export function isOffTopic(q: string): boolean {
+  return OFF_TOPIC.test(q.toLowerCase());
 }
