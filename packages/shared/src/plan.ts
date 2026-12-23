@@ -37,7 +37,7 @@ export interface JourneyState {
   flags: JourneyFlags;
   docs: DocsState;
   caseId?: string | null;
-  caseStatus?: string | null; // open | in_progress | resolved
+  caseStatus?: string | null; // open | in_progress | resolved | closed
 }
 
 const b = (en: string, hi: string): Bi => ({ en, hi });
@@ -69,7 +69,7 @@ export function derivePlan(s: JourneyState): PlanItem[] {
     add("gem_onboarding", b("GeM seller onboarding", "जीईएम विक्रेता पंजीकरण"), f.market ? "manual" : "chat:market", f.gem ? "done" : f.market ? "progress" : "todo");
   }
   if (s.caseId) {
-    const cs = s.caseStatus === "resolved" ? "done" : "progress";
+    const cs = s.caseStatus === "resolved" || s.caseStatus === "closed" ? "done" : "progress";
     add("counsellor_session", b(`Counsellor session · ${s.caseId}`, `सलाहकार सत्र · ${s.caseId}`), "case", cs);
   }
 

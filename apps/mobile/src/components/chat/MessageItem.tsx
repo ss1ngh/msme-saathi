@@ -33,7 +33,10 @@ function Reveal({ text, on, id }: { text: string; on?: boolean; id: string }) {
   const words = text.split(/(\s+)/);
   const [n, setN] = useState(on ? 0 : words.length);
   useEffect(() => {
-    if (!on) return;
+    if (!on) {
+      setN(words.length);
+      return;
+    }
     const step = Math.max(2, Math.ceil(words.length / 18));
     const t = setInterval(() => {
       setN((x) => {
@@ -46,7 +49,7 @@ function Reveal({ text, on, id }: { text: string; on?: boolean; id: string }) {
       });
     }, 28);
     return () => clearInterval(t);
-  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, text]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Txt size={14}>{n >= words.length ? text : words.slice(0, n).join("")}</Txt>;
 }
 
@@ -146,7 +149,8 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
     );
   }
 
-  // bot / counsellor: rendered in the question's language, the other language below
+  // Counsellor messages follow the in-app language toggle; bot answers keep the question's language.
+  if (msg.role === "counsellor") return <BotBubble msg={msg} />;
   return (
     <MsgLang.Provider value={msg.lang ?? null}>
       <BotBubble msg={msg} />
@@ -159,6 +163,8 @@ function BotBubble({ msg }: { msg: Msg }) {
   const lang = useLang();
   const isC = msg.role === "counsellor";
   const cards = msg.cards || [];
+  const primary = isC && msg.alt ? (lang === msg.lang ? msg.text : msg.alt) : msg.text;
+  const alt = isC && msg.alt ? (lang === msg.lang ? msg.alt : msg.text) : msg.alt;
   return (
     <View style={{ alignSelf: "stretch", maxWidth: "100%" }}>
       <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: isC ? th.green : th.line, borderRadius: R, borderTopLeftRadius: 4, padding: 14 }}>
@@ -171,10 +177,10 @@ function BotBubble({ msg }: { msg: Msg }) {
           </View>
         ) : null}
         {msg.rating ? <Rating msg={msg} /> : null}
-        {msg.text ? <Reveal text={msg.text} on={msg.reveal} id={msg.id} /> : null}
-        {msg.alt ? (
+        {primary ? <Reveal text={primary} on={msg.reveal} id={msg.id} /> : null}
+        {alt ? (
           <Txt size={12} color={th.ink3} style={{ marginTop: 2 }}>
-            {msg.alt}
+            {alt}
           </Txt>
         ) : null}
         {cards.map((c, i) =>

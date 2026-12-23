@@ -199,22 +199,27 @@ export default async function dashboardRoutes(app: FastifyInstance) {
         tags: ["dashboard"],
         summary: "Accept, assign or close a case (pushed to the app live)",
         security: dashAuth,
-        body: { type: "object", required: ["action"], properties: { action: { type: "string", enum: ["accept", "assign", "close"] }, counsellor: { type: "string", maxLength: 80 }, owner_id: { type: "string" } } },
+        body: { type: "object", required: ["action"], properties: { action: { type: "string", enum: ["accept", "assign", "close", "close_chat"] }, counsellor: { type: "string", maxLength: 80 }, owner_id: { type: "string" } } },
       },
     },
     async (req, reply) => {
       const { id } = req.params as { id: string };
-      const b = req.body as { action: "accept" | "assign" | "close"; counsellor?: string; owner_id?: string };
+      const b = req.body as { action: "accept" | "assign" | "close" | "close_chat"; counsellor?: string; owner_id?: string };
       const c = await db.case.findUnique({ where: { id } });
       if (!c) return reply.code(404).send({ error: "not_found" });
       let data: Record<string, unknown> = {};
       if (b.action === "accept") data = { status: "in_progress", acceptedAt: c.acceptedAt ?? new Date(), counsellor: b.counsellor || c.counsellor || c.ownerName };
       if (b.action === "assign") data = { counsellor: b.counsellor || c.counsellor, ...(b.owner_id ? { ownerId: b.owner_id } : {}) };
       if (b.action === "close") data = { status: "resolved", closedAt: new Date() };
+      if (b.action === "close_chat") data = { status: "closed", closedBy: "counsellor", closedAt: new Date() };
       const u = await db.case.update({ where: { id }, data });
       if (b.action === "accept" && c.status === "open") await logEvent({ type: "case_accepted", sessionId: c.sessionId, caseId: id, lang: c.lang, channel: "tap" });
+      if (b.action === "close_chat" && c.status !== "closed") {
+        await logEvent({ type: "case_closed", sessionId: c.sessionId, caseId: id, lang: c.lang, channel: "tap", stepKey: "chat_closed" });
+        await logEvent({ type: "step_completed", sessionId: c.sessionId, stepKey: "counsellor_session", lang: c.lang, channel: "tap" });
+      }
       if (b.action === "close" && c.status !== "resolved") {
-        await logEvent({ type: "case_closed", sessionId: c.sessionId, caseId: id, lang: c.lang, channel: "tap" });
+        await logEvent({ type: "case_closed", sessionId: c.sessionId, caseId: id, lang: c.lang, channel: "tap", stepKey: "chat_closed" });
         await logEvent({ type: "step_completed", sessionId: c.sessionId, stepKey: "counsellor_session", lang: c.lang, channel: "tap" });
       }
       await audit({ sessionId: c.sessionId, actor: req.actor, action: "case", step: b.action, result: `${id} → ${u.status}${u.counsellor ? " · " + u.counsellor : ""}` });
@@ -266,7 +271,7 @@ export default async function dashboardRoutes(app: FastifyInstance) {
       const c = await db.case.findUnique({ where: { id } });
       const isUser = req.actor === "user";
       if (!c || (isUser && c.sessionId !== req.sessionId)) return reply.code(404).send({ error: "not_found" });
-      if (c.status === "resolved") return reply.code(409).send({ error: "case_closed" });
+      if (c.status === "resolved" || c.status === "closed") return reply.code(409).send({ error: "case_closed" });
       if (!isUser && c.status === "open") {
         await db.case.update({ where: { id }, data: { status: "in_progress", acceptedAt: new Date(), counsellor: b.counsellor || c.counsellor || c.ownerName } });
         await logEvent({ type: "case_accepted", sessionId: c.sessionId, caseId: id, lang: c.lang, channel: "tap" });

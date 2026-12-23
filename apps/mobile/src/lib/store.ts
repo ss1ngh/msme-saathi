@@ -73,7 +73,9 @@ export interface State {
   messages: Msg[];
   caseId: string | null;
   caseStatus: string | null;
+  caseClosedBy: "user" | "counsellor" | null;
   counsellor: string | null;
+  counsellorMinimized: boolean;
   seenCaseMsgs: string[];
   online: boolean;
   connecting: boolean;
@@ -121,7 +123,9 @@ const initial: State = {
   messages: [],
   caseId: null,
   caseStatus: null,
+  caseClosedBy: null,
   counsellor: null,
+  counsellorMinimized: false,
   seenCaseMsgs: [],
   online: true,
   connecting: false,
@@ -137,7 +141,7 @@ const initial: State = {
 
 let state: State = initial;
 const listeners = new Set<() => void>();
-const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "caseId", "caseStatus", "counsellor", "seenCaseMsgs", "queue", "rated", "persona", "subEnglish"];
+const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "caseId", "caseStatus", "caseClosedBy", "counsellor", "counsellorMinimized", "seenCaseMsgs", "queue", "rated", "persona", "subEnglish"];
 const KEY = "saathi:v1";
 const TOKEN_KEY = "saathi.token";
 let saveT: ReturnType<typeof setTimeout> | null = null;

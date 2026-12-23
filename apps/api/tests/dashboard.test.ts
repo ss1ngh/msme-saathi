@@ -238,6 +238,69 @@ describe("dashboard escalation actions", () => {
   });
 });
 
+describe("counsellor chat close", () => {
+  it("closes from the app as user and blocks further messages", async () => {
+    const s = await createSession();
+    await consent(s.token);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/cases",
+      headers: { authorization: `Bearer ${s.token}` },
+      payload: { question: "Please connect me", lang: "en" },
+    });
+    const caseId = created.json().case_id as string;
+    await app.inject({
+      method: "POST",
+      url: `/v1/cases/${caseId}/messages`,
+      headers: { "x-api-key": DASHBOARD_KEY },
+      payload: { text: "Hello from counsellor", counsellor: "Counsellor" },
+    });
+    const closed = await app.inject({ method: "POST", url: `/v1/cases/${caseId}/close`, headers: { authorization: `Bearer ${s.token}` } });
+    expect(closed.statusCode).toBe(200);
+    expect(closed.json()).toMatchObject({ id: caseId, status: "closed", closed_by: "user" });
+    const blocked = await app.inject({
+      method: "POST",
+      url: `/v1/cases/${caseId}/messages`,
+      headers: { authorization: `Bearer ${s.token}` },
+      payload: { text: "After close" },
+    });
+    expect(blocked.statusCode).toBe(409);
+  });
+
+  it("closes from the dashboard as counsellor without marking it resolved", async () => {
+    const s = await createSession();
+    await consent(s.token);
+    const created = await app.inject({
+      method: "POST",
+      url: "/v1/cases",
+      headers: { authorization: `Bearer ${s.token}` },
+      payload: { question: "Need a reply", lang: "en" },
+    });
+    const caseId = created.json().case_id as string;
+    await app.inject({
+      method: "POST",
+      url: `/v1/cases/${caseId}/messages`,
+      headers: { "x-api-key": DASHBOARD_KEY },
+      payload: { text: "Counsellor reply" },
+    });
+    const closed = await app.inject({
+      method: "PATCH",
+      url: `/v1/cases/${caseId}`,
+      headers: { "x-api-key": DASHBOARD_KEY },
+      payload: { action: "close_chat" },
+    });
+    expect(closed.statusCode).toBe(200);
+    expect(closed.json()).toMatchObject({ status: "closed", closed_by: "counsellor" });
+    const blocked = await app.inject({
+      method: "POST",
+      url: `/v1/cases/${caseId}/messages`,
+      headers: { "x-api-key": DASHBOARD_KEY },
+      payload: { text: "One more" },
+    });
+    expect(blocked.statusCode).toBe(409);
+  });
+});
+
 describe("speech to text", () => {
   it("returns stt_unavailable after draining audio when no provider is configured", async () => {
     const s = await createSession();
