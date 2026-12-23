@@ -7,6 +7,8 @@ export interface LlmOpts {
   /** "router" = fast classification; "answer" = grounded generation / vision */
   tier?: "router" | "answer";
   maxTokens?: number;
+  /** Per-call timeout; defaults to the provider's configured timeout. */
+  timeoutMs?: number;
 }
 
 export interface LLM {
@@ -15,7 +17,7 @@ export interface LLM {
   region: string;
   json<T>(prompt: string, opts?: LlmOpts): Promise<T>;
   text(prompt: string, opts?: LlmOpts): Promise<string>;
-  vision<T>(prompt: string, image: Bytes, mime: string): Promise<T>;
+  vision<T>(prompt: string, image: Bytes, mime: string, opts?: LlmOpts): Promise<T>;
 }
 
 export interface STT {

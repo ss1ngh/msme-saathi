@@ -241,6 +241,18 @@
   "gstc": {
    "en": "GST registration certificate",
    "hi": "जीएसटी पंजीकरण प्रमाणपत्र"
+  },
+  "gstr1": {
+   "en": "GSTR-1 returns",
+   "hi": "जीएसटीआर-1 रिटर्न"
+  },
+  "gstr3b": {
+   "en": "GSTR-3B returns",
+   "hi": "जीएसटीआर-3बी रिटर्न"
+  },
+  "financial_statement": {
+   "en": "Financial statement",
+   "hi": "वित्तीय विवरण"
   }
  },
  "personas": {

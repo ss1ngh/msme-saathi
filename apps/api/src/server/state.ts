@@ -70,6 +70,9 @@ export async function deletePersonalData(sessionId: string) {
   const docs = await db.document.findMany({ where: { sessionId } });
   docs.forEach((d) => removeFile(d.filePath));
   await db.$transaction([
+    db.financialPeriod.deleteMany({ where: { sessionId } }),
+    db.riskSnapshot.deleteMany({ where: { sessionId } }),
+    db.documentExtraction.deleteMany({ where: { sessionId } }),
     db.document.deleteMany({ where: { sessionId } }),
     db.profile.deleteMany({ where: { sessionId } }),
     db.message.deleteMany({ where: { sessionId } }),

@@ -3,8 +3,9 @@ import { db } from "../db";
 import { audit, logEvent } from "./events";
 import { docsOf, getSession, profileOf, trackPlan } from "./state";
 import { DOCS, creditCard, kbFromJson, maskFields, type Card, type DocsState, type Lang, type OcrResult } from "@saathi/shared";
+import { recomputeRiskSnapshot } from "../services/financialSnapshots";
 
-export const CHECKLIST_TYPES = ["kyc", "udyam", "bank", "itr", "gstc", "cashflow"];
+export const CHECKLIST_TYPES = ["kyc", "udyam", "bank", "itr", "gstc", "gstr1", "gstr3b", "financial_statement", "cashflow"];
 export const LEGIBLE_MIN = 0.6;
 
 export interface DocOutcome {
@@ -82,6 +83,7 @@ export async function applyReading(docId: string, r: OcrResult, method: string, 
     { sessionId, action: "document", step: "policy", result: label, ok: status === "recognised" },
   ]);
 
+  await recomputeRiskSnapshot(sessionId).catch(() => null);
   const s = await getSession(sessionId);
   const profile = profileOf(s);
   const docs = await docsOf(sessionId, profile);
