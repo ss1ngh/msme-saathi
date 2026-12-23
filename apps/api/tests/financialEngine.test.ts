@@ -247,6 +247,14 @@ describe("risk engine bands and thresholds", () => {
     expect(stillMissing.reasons.some((r) => r.code === "missing_itr")).toBe(true);
   });
 
+  it("accepts GST registration certificate as GST documentation", () => {
+    const gstcOnly = ALL_DOCS.filter((d) => d.typ !== "gstr3b");
+    gstcOnly.push({ id: "d-gstc", typ: "gstc", status: "recognised" });
+    const result = run(cleanMonths(), gstcOnly);
+    expect(result.reasons.some((r) => r.code === "missing_gstreturns")).toBe(false);
+    expect(result.metrics.documentChecklist.find((d) => d.key === "gstreturns")?.status).toBe("present");
+  });
+
   it("never scores with fewer than 6 verified months even when all documents exist", () => {
     const result = run(cleanMonths().slice(0, 4));
     expect(result.band).toBe("Insufficient data");

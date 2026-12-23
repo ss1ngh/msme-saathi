@@ -11,7 +11,7 @@ import { C } from "@/lib/copy";
 import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
 import { MsgLang, updateMsg, useLang, type Msg } from "@/lib/store";
 import { R, useTheme } from "@/lib/theme";
-import { retryUpload } from "@/lib/chat";
+import { ensureCounsellorTranslation, retryUpload } from "@/lib/chat";
 
 /** Typing / reading / preparing indicator, shown within one frame of sending. */
 function Status({ kind }: { kind: string }) {
@@ -67,11 +67,21 @@ function Chip({ id, text, lang, label }: { id: string; text: string; lang: "hi" 
   );
 }
 
+const isDeva = (t?: string) => !!t && /[\u0900-\u097F]/.test(t);
+
+/** Text in both languages, derived from the message even when older messages lack spokenBi. */
+function spokenTexts(msg: Msg): { hi: string; en: string; orig: "hi" | "en" } {
+  const base = msg.text || msg.spoken || "";
+  const orig: "hi" | "en" = msg.lang ?? (isDeva(base) ? "hi" : "en");
+  const alt = msg.alt || "";
+  const hi = msg.spokenBi?.hi || (orig === "hi" ? base : isDeva(alt) ? alt : "");
+  const en = msg.spokenBi?.en || (orig === "en" ? base : alt && !isDeva(alt) ? alt : "");
+  return { hi, en, orig };
+}
+
 /** Two listen chips (हिंदी / English); starting one stops the other (speak() stops any current speech). */
 function Listen({ msg }: { msg: Msg }) {
-  const bi = msg.spokenBi;
-  const hi = bi?.hi || (msg.spoken && /[\u0900-\u097F]/.test(msg.spoken) ? msg.spoken : "");
-  const en = bi?.en || (msg.spoken && !/[\u0900-\u097F]/.test(msg.spoken) ? msg.spoken : "");
+  const { hi, en } = spokenTexts(msg);
   if (!hi && !en) return null;
   return (
     <View style={{ flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
@@ -163,8 +173,15 @@ function BotBubble({ msg }: { msg: Msg }) {
   const lang = useLang();
   const isC = msg.role === "counsellor";
   const cards = msg.cards || [];
-  const primary = isC && msg.alt ? (lang === msg.lang ? msg.text : msg.alt) : msg.text;
-  const alt = isC && msg.alt ? (lang === msg.lang ? msg.alt : msg.text) : msg.alt;
+  const { hi, en, orig } = spokenTexts(msg);
+  const primary = isC ? (lang === "hi" ? hi || msg.text : en || msg.text) : msg.text;
+  const other = isC ? (lang === "hi" ? en : hi) : "";
+  const alt = isC ? (other && other !== primary ? other : "") : msg.alt;
+
+  useEffect(() => {
+    if (!isC || !msg.text) return;
+    ensureCounsellorTranslation(msg.id, msg.text, orig);
+  }, [isC, msg.id, msg.text, orig, msg.alt]);
   return (
     <View style={{ alignSelf: "stretch", maxWidth: "100%" }}>
       <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: isC ? th.green : th.line, borderRadius: R, borderTopLeftRadius: 4, padding: 14 }}>
@@ -177,7 +194,7 @@ function BotBubble({ msg }: { msg: Msg }) {
           </View>
         ) : null}
         {msg.rating ? <Rating msg={msg} /> : null}
-        {primary ? <Reveal text={primary} on={msg.reveal} id={msg.id} /> : null}
+        {primary ? <Reveal key={isC ? `${msg.id}:${lang}:${primary}` : msg.id} text={primary} on={msg.reveal} id={msg.id} /> : null}
         {alt ? (
           <Txt size={12} color={th.ink3} style={{ marginTop: 2 }}>
             {alt}

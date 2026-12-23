@@ -58,7 +58,8 @@ export default function Plan() {
   );
 
   const remind = async () => {
-    const body = prog.next ? tx(prog.next.title, lang) : tx(C.allDone, lang);
+    const missingDocs = items.some((i) => i.action.startsWith("upload:") && i.status !== "done");
+    const body = missingDocs ? tx(C.reminderUploadDocs, lang) : prog.next ? tx(prog.next.title, lang) : tx(C.allDone, lang);
     const ok = await sendReminder(body, lang, 3);
     if (ok) track("reminder_sent", prog.next?.key);
     else toast(lang === "hi" ? "सूचना की अनुमति बंद है" : "Notifications are turned off");

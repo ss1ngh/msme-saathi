@@ -12,7 +12,7 @@ import { useLang, useStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { tap } from "@/lib/haptics";
 
-function Round({ label, onPress, children, bg, disabled, testID, size = 44 }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean; testID?: string; size?: number }) {
+export function Round({ label, onPress, children, bg, disabled, testID, size = 44 }: { label: string; onPress: () => void; children: React.ReactNode; bg?: string; disabled?: boolean; testID?: string; size?: number }) {
   const th = useTheme();
   return (
     <Pressable
@@ -45,7 +45,7 @@ function Round({ label, onPress, children, bg, disabled, testID, size = 44 }: { 
 }
 
 /** Simple animated level bars while listening. */
-function Bars() {
+export function Bars() {
   const th = useTheme();
   const vals = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0.3))).current;
   useEffect(() => {

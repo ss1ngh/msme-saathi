@@ -120,6 +120,7 @@ export const C = {
   approvedText: { en: "Approved text", hi: "स्वीकृत पाठ" },
   updatedToday: { en: "Updated today", hi: "आज अपडेट" },
   sendReminder: { en: "🔔 Send reminder now (demo)", hi: "🔔 याद दिलाना भेजें (डेमो)" },
+  reminderUploadDocs: { en: "Upload all documents", hi: "सभी दस्तावेज़ अपलोड करें" },
   reminder: { en: "Reminder: ", hi: "याद दिलाना: " },
   allDone: { en: "All done!", hi: "सब पूरा!" },
   next: { en: "Next", hi: "अगला" },

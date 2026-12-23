@@ -4,8 +4,8 @@ import { db } from "../db";
 import { requireDashboard } from "../server/auth";
 import { audit } from "../server/events";
 import { dashAuth } from "./schemas";
-import { FINANCIAL_CONFIG_VERSION, FINANCIAL_FORMULA_VERSION, RISK_BANDS, SCORE_WEIGHTS } from "../services/financialConfig";
-import { parseRupeeToPaise, reconcileBankPeriod } from "../services/financialEngine";
+import { FINANCIAL_CONFIG_VERSION, FINANCIAL_FORMULA_VERSION, REQUIRED_DOCUMENTS, RISK_BANDS, SCORE_WEIGHTS } from "../services/financialConfig";
+import { computeRisk, parseRupeeToPaise, reconcileBankPeriod } from "../services/financialEngine";
 import { parseSnapshot } from "../services/financialSnapshots";
 import { recomputeRiskSnapshot } from "../services/financialSnapshots";
 
@@ -17,6 +17,38 @@ function staleOf(computedAt: Date, now = Date.now()): boolean {
 
 function paise(value: bigint | null | undefined): string | null {
   return value == null ? null : value.toString();
+}
+
+function hasRecognisedGst(documents: Array<{ typ: string; status: string }>): boolean {
+  return documents.some(
+    (d) => d.status === "recognised" && ["gstc", "gstr1", "gstr3b"].includes(d.typ),
+  );
+}
+
+/** Existing snapshots computed before gstc was accepted are corrected on read without a DB write. */
+function needsGstRefresh(snap: { reasonsJson?: string; reasons?: unknown[] }, hasGst: boolean): boolean {
+  if (!hasGst) return false;
+  const raw = snap.reasonsJson ?? JSON.stringify(snap.reasons ?? []);
+  return raw.includes('"missing_gstreturns"');
+}
+
+function completenessCounts(metricsJson: string, pct: number): { count: number; total: number } {
+  const total = REQUIRED_DOCUMENTS.length;
+  try {
+    const metrics = JSON.parse(metricsJson) as {
+      documentChecklist?: Array<{ status?: string }>;
+    };
+    const checklist = metrics.documentChecklist;
+    if (Array.isArray(checklist) && checklist.length > 0) {
+      return {
+        count: checklist.filter((d) => d.status === "present").length,
+        total: checklist.length,
+      };
+    }
+  } catch {
+    // Fall back to the stored percentage below.
+  }
+  return { count: Math.round((pct / 100) * total), total };
 }
 
 type PeriodRow = {
@@ -200,6 +232,8 @@ export default async function financialRoutes(app: FastifyInstance) {
             id: true,
             profile: { select: { name: true, stage: true, sector: true, district: true, udyam: true, turn: true, goal: true } },
             riskSnapshots: { where: { isLatest: true }, orderBy: { computedAt: "desc" }, take: 1 },
+            financialPeriods: true,
+            documents: { select: { id: true, typ: true, status: true } },
           },
         }),
         db.riskSnapshot.findMany({ where: { isLatest: true }, select: { sessionId: true, band: true, computedAt: true } }),
@@ -221,6 +255,31 @@ export default async function financialRoutes(app: FastifyInstance) {
         filters: { sectors: sectorRows.map((s) => s.sector).filter(Boolean) },
         items: rows.map((s) => {
           const snap = s.riskSnapshots[0];
+          const refreshed =
+            snap && needsGstRefresh(snap, hasRecognisedGst(s.documents))
+              ? computeRisk({ periods: s.financialPeriods, documents: s.documents })
+              : null;
+          const band = refreshed?.band ?? snap?.band ?? "Insufficient data";
+          const score = refreshed ? refreshed.score : (snap?.score ?? null);
+          const topReason =
+            refreshed?.topReason ?? snap?.topReason ?? "No risk snapshot computed yet.";
+          const coveragePct = refreshed?.coveragePct ?? snap?.coveragePct ?? 0;
+          const completenessPct =
+            refreshed?.documentCompletenessPct ?? snap?.documentCompletenessPct ?? 0;
+          const verifiedBankMonths =
+            refreshed?.verifiedBankMonths ?? snap?.verifiedBankMonths ?? 0;
+          const needsReviewCount =
+            refreshed?.needsReviewCount ?? snap?.needsReviewCount ?? 0;
+          const hardFlags = refreshed
+            ? refreshed.hardFlags
+            : snap
+              ? (JSON.parse(snap.hardFlagsJson) as string[])
+              : [];
+          const counts = refreshed
+            ? completenessCounts(JSON.stringify(refreshed.metrics), completenessPct)
+            : snap
+              ? completenessCounts(snap.metricsJson, completenessPct)
+              : { count: 0, total: REQUIRED_DOCUMENTS.length };
           return {
             session_id: s.id,
             name: s.profile?.name || "Unnamed MSME",
@@ -229,16 +288,18 @@ export default async function financialRoutes(app: FastifyInstance) {
             stage: s.profile?.stage ?? null,
             udyam_declared: s.profile?.udyam ?? null,
             loan_goal_self_declared: s.profile?.goal ?? null,
-            band: snap?.band ?? "Insufficient data",
-            score: snap?.score ?? null,
-            top_reason: snap?.topReason ?? "No risk snapshot computed yet.",
-            coverage_pct: snap?.coveragePct ?? 0,
-            document_completeness_pct: snap?.documentCompletenessPct ?? 0,
-            verified_bank_months: snap?.verifiedBankMonths ?? 0,
-            needs_review_count: snap?.needsReviewCount ?? 0,
+            band,
+            score,
+            top_reason: topReason,
+            coverage_pct: coveragePct,
+            document_completeness_pct: completenessPct,
+            document_completeness_count: counts.count,
+            document_completeness_total: counts.total,
+            verified_bank_months: verifiedBankMonths,
+            needs_review_count: needsReviewCount,
             snapshot_computed_at: snap?.computedAt.toISOString() ?? null,
             stale: snap ? staleOf(snap.computedAt, now) : false,
-            hard_flags: snap ? (JSON.parse(snap.hardFlagsJson) as string[]) : [],
+            hard_flags: hardFlags,
           };
         }),
         total,
@@ -275,6 +336,31 @@ export default async function financialRoutes(app: FastifyInstance) {
       });
       if (!session) return reply.code(404).send({ error: "not_found" });
       const snap = session.riskSnapshots[0] ?? null;
+      const parsedSnap = snap ? parseSnapshot(snap) : null;
+      const refreshed =
+        snap && parsedSnap && needsGstRefresh(parsedSnap, hasRecognisedGst(session.documents))
+          ? computeRisk({ periods: session.financialPeriods, documents: session.documents })
+          : null;
+      const snapshot = parsedSnap
+        ? {
+            ...parsedSnap,
+            ...(refreshed
+              ? {
+                  band: refreshed.band,
+                  score: refreshed.score,
+                  top_reason: refreshed.topReason,
+                  coverage_pct: refreshed.coveragePct,
+                  document_completeness_pct: refreshed.documentCompletenessPct,
+                  verified_bank_months: refreshed.verifiedBankMonths,
+                  needs_review_count: refreshed.needsReviewCount,
+                  reasons: refreshed.reasons,
+                  metrics: refreshed.metrics,
+                  hard_flags: refreshed.hardFlags,
+                }
+              : {}),
+            stale: staleOf(snap.computedAt),
+          }
+        : null;
       if ((req.query as Record<string, string>).open === "1") {
         await audit({ actor: req.actor, action: "dashboard", step: "view_financial_risk", result: sessionId, sessionId });
       }
@@ -283,7 +369,7 @@ export default async function financialRoutes(app: FastifyInstance) {
         profile: session.profile
           ? { ...session.profile, loan_goal_self_declared: session.profile.goal }
           : null,
-        snapshot: snap ? { ...parseSnapshot(snap), stale: staleOf(snap.computedAt) } : null,
+        snapshot,
         periods: session.financialPeriods.map((p) => serializePeriod(p as PeriodRow)),
         documents: session.documents.map((d) => ({
           id: d.id,

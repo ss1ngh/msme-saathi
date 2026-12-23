@@ -328,7 +328,7 @@ export function computeRisk(input: {
     udyam: hasType("udyam"),
     bank: hasType("bank"),
     itr: hasType("itr"),
-    gstreturns: hasType("gstr1", "gstr3b"),
+    gstreturns: hasType("gstr1", "gstr3b", "gstc"),
   };
   const documentChecklist = REQUIRED_DOCUMENTS.map((d) => ({
     key: d.key,

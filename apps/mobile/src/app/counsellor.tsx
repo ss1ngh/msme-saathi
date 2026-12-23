@@ -14,13 +14,16 @@ import {
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tx } from "@saathi/shared";
-import { Icon, Txt } from "@/components/ui";
+import { Btn, Icon, Txt } from "@/components/ui";
 import { MessageItem } from "@/components/chat/MessageItem";
+import { Bars, Round } from "@/components/chat/Composer";
+import { toast } from "@/components/misc";
 import { C } from "@/lib/copy";
 import { closeCase, sendCounsellor } from "@/lib/chat";
 import { counsellorChatActive, set, useLang, useStore, type Msg } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { tap } from "@/lib/haptics";
+import { MAX_SECONDS, useVoice } from "@/lib/voice";
 export { ErrorBoundary } from "./_layout";
 
 export default function CounsellorChat() {
@@ -36,6 +39,9 @@ export default function CounsellorChat() {
   const active = useStore(counsellorChatActive);
   const [text, setText] = useState("");
   const listRef = useRef<FlatList<Msg>>(null);
+  const notice = useCallback((m: string) => toast(m), []);
+  const sendVoice = useCallback((t: string) => sendCounsellor(t, "voice"), []);
+  const voice = useVoice(notice, sendVoice);
 
   const closed = caseStatus === "closed";
 
@@ -235,67 +241,106 @@ export default function CounsellorChat() {
       />
 
       {active ? (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingHorizontal: 10,
-            paddingTop: 10,
-            paddingBottom: insets.bottom + 10,
-            borderTopWidth: 1,
-            borderTopColor: th.line,
-            backgroundColor: th.surface,
-          }}
-        >
-          <TextInput
-            testID="counsellor-composer-input"
-            value={text}
-            onChangeText={setText}
-            placeholder={tx(C.msgCounsellor, lang)}
-            placeholderTextColor={th.ink3}
-            multiline
-            maxLength={600}
-            onSubmitEditing={submit}
-            submitBehavior="submit"
-            returnKeyType="send"
-            accessibilityLabel={tx(C.msgCounsellor, lang)}
-            maxFontSizeMultiplier={1.4}
+        voice.state !== "idle" ? (
+          <View
             style={{
-              flex: 1,
-              minHeight: 46,
-              maxHeight: 130,
-              borderWidth: 1,
-              borderColor: th.line,
-              borderRadius: 23,
-              paddingHorizontal: 14,
-              paddingTop: 10,
-              paddingBottom: 10,
-              fontSize: lang === "hi" ? 18 : 17,
-              color: th.ink,
-              backgroundColor: th.surface2,
-              fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular",
-            }}
-          />
-          <Pressable
-            testID="counsellor-composer-send"
-            accessibilityRole="button"
-            accessibilityLabel={tx(C.send, lang)}
-            onPress={submit}
-            disabled={!text.trim()}
-            style={({ pressed }) => ({
-              width: 56,
-              height: 56,
-              borderRadius: 28,
+              flexDirection: "row",
               alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: th.blue,
-              opacity: !text.trim() ? 0.4 : pressed ? 0.75 : 1,
-            })}
+              gap: 10,
+              paddingHorizontal: 10,
+              paddingTop: 10,
+              paddingBottom: insets.bottom + 10,
+              borderTopWidth: 1,
+              borderTopColor: th.line,
+              backgroundColor: th.surface,
+            }}
           >
-            <Icon name="send" size={22} color="#FFFFFF" />
-          </Pressable>
-        </View>
+            {voice.state === "listening" ? <Bars /> : <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: th.blue }} />}
+            <View style={{ flex: 1 }}>
+              <Txt w={600} size={14}>
+                {tx(voice.state === "listening" ? C.listening : voice.state === "transcribing" ? C.transcribing : C.sending, lang)}
+              </Txt>
+              {voice.state === "listening" ? (
+                <Txt size={12} color={th.ink3}>
+                  0:{String(voice.seconds).padStart(2, "0")} / 0:{MAX_SECONDS}
+                </Txt>
+              ) : null}
+            </View>
+            <Btn kind="ghost" small label={tx(C.cancel, lang)} onPress={voice.cancel} />
+            {voice.state === "listening" ? (
+              <Round label={tx(C.stop, lang)} onPress={voice.stop} bg={th.red} size={56}>
+                <Icon name="stop" size={24} color="#FFFFFF" />
+              </Round>
+            ) : null}
+          </View>
+        ) : (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingHorizontal: 10,
+              paddingTop: 10,
+              paddingBottom: insets.bottom + 10,
+              borderTopWidth: 1,
+              borderTopColor: th.line,
+              backgroundColor: th.surface,
+            }}
+          >
+            <TextInput
+              testID="counsellor-composer-input"
+              value={text}
+              onChangeText={setText}
+              placeholder={tx(C.msgCounsellor, lang)}
+              placeholderTextColor={th.ink3}
+              multiline
+              maxLength={600}
+              onSubmitEditing={submit}
+              submitBehavior="submit"
+              returnKeyType="send"
+              accessibilityLabel={tx(C.msgCounsellor, lang)}
+              maxFontSizeMultiplier={1.4}
+              style={{
+                flex: 1,
+                minHeight: 46,
+                maxHeight: 130,
+                borderWidth: 1,
+                borderColor: th.line,
+                borderRadius: 23,
+                paddingHorizontal: 14,
+                paddingTop: 10,
+                paddingBottom: 10,
+                fontSize: lang === "hi" ? 18 : 17,
+                color: th.ink,
+                backgroundColor: th.surface2,
+                fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular",
+              }}
+            />
+            {text.trim() ? (
+              <Pressable
+                testID="counsellor-composer-send"
+                accessibilityRole="button"
+                accessibilityLabel={tx(C.send, lang)}
+                onPress={submit}
+                style={({ pressed }) => ({
+                  width: 56,
+                  height: 56,
+                  borderRadius: 28,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: th.blue,
+                  opacity: pressed ? 0.75 : 1,
+                })}
+              >
+                <Icon name="send" size={22} color="#FFFFFF" />
+              </Pressable>
+            ) : (
+              <Round testID="counsellor-composer-mic" label={tx(C.byVoice, lang)} onPress={voice.start} bg={th.navy} size={56}>
+                <Icon name="mic-outline" size={28} color="#FFFFFF" />
+              </Round>
+            )}
+          </View>
+        )
       ) : (
         <View
           style={{
