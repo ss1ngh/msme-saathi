@@ -34,7 +34,7 @@ export async function setFlags(sessionId: string, patch: JourneyFlags) {
 }
 
 export async function docsOf(sessionId: string, p: Profile): Promise<DocsState> {
-  const rows = await db.document.findMany({ where: { sessionId, status: { in: ["recognised", "template"] } }, select: { typ: true } });
+  const rows = await db.document.findMany({ where: { sessionId, status: "recognised" }, select: { typ: true } });
   return docsState(p, rows.map((r) => r.typ));
 }
 

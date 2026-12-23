@@ -7,7 +7,7 @@
   { "key": "udyam", "when": {} },
   { "key": "bank", "when": {} },
   { "key": "itr", "when": {} },
-  { "key": "cashflow", "when": {}, "template": true },
+  { "key": "cashflow", "when": {} },
   { "key": "gstc", "when": { "turn": "gt40" } }
  ],
  "defaultGoal": 500000,

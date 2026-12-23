@@ -105,7 +105,7 @@ function Credit({ c }: { c: Extract<Card, { type: "credit" }> }) {
               <View style={{ flex: 1, gap: 6 }}>
                 <BiTxt b={d.label} size={14} />
                 {!ok ? (
-                  d.key === "cashflow" ? (
+                  d.template ? (
                     <Btn kind="ghost" small label={tx(C.useTemplate, lang)} onPress={openCashflowForm} style={{ alignSelf: "flex-start" }} />
                   ) : (
                     <Btn

@@ -52,6 +52,9 @@ describe("rules engine", () => {
     const none = docsState({ ...PERSONAS.meena, udyam: "yes" }, []);
     expect(none.udyam).toBe(false);
     expect(none.kyc).toBe(false);
+    expect(none.bank).toBe(false);
+    expect(none.itr).toBe(false);
+    expect(none.cashflow).toBe(false);
     const uploaded = docsState({ ...PERSONAS.meena, udyam: "yes" }, ["udyam", "kyc"]);
     expect(uploaded.udyam).toBe(true);
     expect(uploaded.kyc).toBe(true);
