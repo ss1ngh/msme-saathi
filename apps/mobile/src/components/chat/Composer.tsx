@@ -68,7 +68,6 @@ export function Composer() {
   const th = useTheme();
   const lang = useLang();
   const busy = useStore((s) => s.busy);
-  const live = useStore((s) => s.caseStatus === "in_progress");
   const [text, setText] = useState("");
   const notice = useCallback((m: string) => toast(m), []);
   const voice = useVoice(notice);
@@ -109,11 +108,6 @@ export function Composer() {
 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: th.line, backgroundColor: th.surface }}>
-      {live ? (
-        <Txt size={11.5} w={600} color={th.green} style={{ paddingHorizontal: 14, paddingTop: 6 }}>
-          ● {tx(C.connectedCounsellor, lang)}
-        </Txt>
-      ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 10 }}>
         <Round testID="composer-upload" label={tx(C.uploadTitle, lang)} onPress={openUpload}>
           <Icon name="attach-outline" size={24} color={th.ink2} />
@@ -122,7 +116,7 @@ export function Composer() {
           testID="composer-input"
           value={text}
           onChangeText={setText}
-          placeholder={live ? tx(C.msgCounsellor, lang) : tx(UI.ph, lang)}
+          placeholder={tx(UI.ph, lang)}
           placeholderTextColor={th.ink3}
           multiline
           maxLength={600}
@@ -134,7 +128,7 @@ export function Composer() {
           style={{ flex: 1, minHeight: 46, maxHeight: 130, borderWidth: 1, borderColor: th.line, borderRadius: 23, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: lang === "hi" ? 18 : 17, color: th.ink, backgroundColor: th.surface2, fontFamily: lang === "hi" ? "NotoSansDevanagari_400Regular" : "Inter_400Regular" }}
         />
         {text.trim() ? (
-          <Round testID="composer-send" label="Send" onPress={submit} bg={th.blue} disabled={busy && !live} size={56}>
+          <Round testID="composer-send" label="Send" onPress={submit} bg={th.blue} disabled={busy} size={56}>
             <Icon name="send" size={22} color="#FFFFFF" />
           </Round>
         ) : (

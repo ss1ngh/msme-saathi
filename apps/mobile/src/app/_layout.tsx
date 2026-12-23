@@ -12,7 +12,7 @@ import {
 } from "@expo-google-fonts/noto-sans-devanagari";
 import { ScreenError, ToastHost } from "@/components/misc";
 import { UploadHost } from "@/components/UploadSheet";
-import { CounsellorPopup } from "@/components/chat/CounsellorPopup";
+import { CounsellorHost } from "@/components/chat/CounsellorHost";
 import { hydrate, useStore } from "@/lib/store";
 import { flushQueue } from "@/lib/api";
 import { setupNotifications } from "@/lib/notify";
@@ -62,9 +62,10 @@ export default function Root() {
         <Stack.Screen name="(onboarding)" options={{ animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="counsellor" />
         <Stack.Screen name="source/[id]" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
-      <CounsellorPopup />
+      <CounsellorHost />
       <UploadHost />
       <ToastHost />
     </View>

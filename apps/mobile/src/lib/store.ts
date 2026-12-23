@@ -71,6 +71,8 @@ export interface State {
   docs: DocsState;
   cash: { sales: number; expenses: number; surplus: number } | null;
   messages: Msg[];
+  /** Live counsellor chat is stored separately so it never mixes with the Saathi assistant chat. */
+  counsellorMessages: Msg[];
   caseId: string | null;
   caseStatus: string | null;
   caseClosedBy: "user" | "counsellor" | null;
@@ -121,6 +123,7 @@ const initial: State = {
   docs: {},
   cash: null,
   messages: [],
+  counsellorMessages: [],
   caseId: null,
   caseStatus: null,
   caseClosedBy: null,
@@ -141,7 +144,7 @@ const initial: State = {
 
 let state: State = initial;
 const listeners = new Set<() => void>();
-const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "caseId", "caseStatus", "caseClosedBy", "counsellor", "counsellorMinimized", "seenCaseMsgs", "queue", "rated", "persona", "subEnglish"];
+const PERSIST: (keyof State)[] = ["lang", "serverUrl", "allowHttp", "sessionId", "partner", "source", "consent", "profile", "flags", "docs", "cash", "messages", "counsellorMessages", "caseId", "caseStatus", "caseClosedBy", "counsellor", "counsellorMinimized", "seenCaseMsgs", "queue", "rated", "persona", "subEnglish"];
 const KEY = "saathi:v1";
 const TOKEN_KEY = "saathi.token";
 let saveT: ReturnType<typeof setTimeout> | null = null;
@@ -172,7 +175,22 @@ export async function hydrate() {
   try {
     const [raw, token] = await Promise.all([AsyncStorage.getItem(KEY), SecureStore.getItemAsync(TOKEN_KEY).catch(() => null)]);
     const saved = raw ? (JSON.parse(raw) as Partial<State>) : {};
-    state = { ...state, ...saved, token: token || null, hydrated: true };
+    // Older builds mixed counsellor messages into the Saathi transcript; split them out on upgrade.
+    let savedMessages = saved.messages;
+    let savedCounsellor = saved.counsellorMessages;
+    if (!Array.isArray(savedCounsellor)) {
+      const all = Array.isArray(savedMessages) ? savedMessages : [];
+      savedCounsellor = all.filter((m) => m.role === "counsellor");
+      savedMessages = all.filter((m) => m.role !== "counsellor");
+    }
+    state = {
+      ...state,
+      ...saved,
+      messages: savedMessages ?? state.messages,
+      counsellorMessages: savedCounsellor ?? state.counsellorMessages,
+      token: token || null,
+      hydrated: true,
+    };
   } catch {
     state = { ...state, hydrated: true };
   }
@@ -239,6 +257,19 @@ export function updateMsg(id: string, patch: Partial<Msg>) {
 }
 export function removeMsg(id: string) {
   set((s) => ({ messages: s.messages.filter((m) => m.id !== id) }));
+}
+
+export function addCounsellorMsg(m: Omit<Msg, "id" | "ts"> & { id?: string }) {
+  const msg: Msg = { id: m.id || uid("c"), ts: Date.now(), ...m };
+  set((s) => ({ counsellorMessages: [...s.counsellorMessages, msg] }));
+  return msg.id;
+}
+export function updateCounsellorMsg(id: string, patch: Partial<Msg>) {
+  set((s) => ({ counsellorMessages: s.counsellorMessages.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
+}
+/** The counsellor chat only becomes active once a counsellor has actually replied. */
+export function counsellorChatActive(s: Pick<State, "caseStatus" | "counsellorMessages">): boolean {
+  return s.caseStatus === "in_progress" && s.counsellorMessages.some((m) => m.role === "counsellor");
 }
 
 export function setProfileLocal(p: Profile) {

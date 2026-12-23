@@ -79,6 +79,8 @@ export const C = {
   closeChatQ: { en: "This closes the chat with your counsellor. Continue?", hi: "इससे सलाहकार के साथ चैट बंद हो जाएगी। आगे बढ़ें?" },
   minimize: { en: "Minimize", hi: "छोटा करें" },
   reopenChat: { en: "Chat with counsellor", hi: "सलाहकार से चैट" },
+  backToSaathi: { en: "Back to Saathi chat", hi: "साथी चैट पर वापस जाएँ" },
+  send: { en: "Send", hi: "भेजें" },
   user: { en: "User", hi: "उपयोगकर्ता" },
   creditTitle: { en: "Credit-readiness checklist", hi: "ऋण तत्परता चेकलिस्ट" },
   forWc: { en: "For {g} working capital", hi: "{g} कार्यशील पूंजी के लिए" },

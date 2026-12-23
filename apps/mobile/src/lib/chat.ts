@@ -23,7 +23,7 @@ import { api, ApiError, baseUrl, enqueue, ensureSession, flushQueue, uploadMulti
 import { C } from "./copy";
 import { speak } from "./speech";
 import { success } from "./haptics";
-import { addMsg, get, removeMsg, set, uid, updateMsg, type Msg, type UploadFile } from "./store";
+import { addCounsellorMsg, addMsg, get, removeMsg, set, uid, updateCounsellorMsg, updateMsg, type Msg, type UploadFile } from "./store";
 
 const kb = kbFromJson();
 const L = () => get().lang;
@@ -76,18 +76,6 @@ export async function send(q: string, channel: "text" | "voice" = "text", given:
   const s = get();
   set({ lastVoice: channel === "voice" });
 
-  // Live counsellor chat: the composer talks to the counsellor until the case closes.
-  if (s.caseId && s.caseStatus === "in_progress") {
-    const id = addMsg({ role: "user", text: q, channel });
-    try {
-      await ensureSession();
-      const m = await api<{ id: string }>(`/v1/cases/${s.caseId}/messages`, { body: { text: q } });
-      set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
-    } catch {
-      updateMsg(id, { text: q + "  ⚠︎" });
-    }
-    return;
-  }
   if (s.busy) return;
 
   const qLang: Lang = given.spoken_lang || detectLangLocal(q);
@@ -112,6 +100,22 @@ export async function send(q: string, channel: "text" | "voice" = "text", given:
     answerLocally(q, channel, e);
   } finally {
     set({ busy: false });
+  }
+}
+
+/** Send a message in the separate live counsellor chat. Never touches the Saathi transcript. */
+export async function sendCounsellor(q: string, channel: "text" | "voice" = "text") {
+  q = q.trim();
+  if (!q) return;
+  const s = get();
+  if (!s.caseId || s.caseStatus !== "in_progress") return;
+  const id = addCounsellorMsg({ role: "user", text: q, channel });
+  try {
+    await ensureSession();
+    const m = await api<{ id: string }>(`/v1/cases/${s.caseId}/messages`, { body: { text: q } });
+    set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
+  } catch {
+    updateCounsellorMsg(id, { text: q + "  ⚠︎" });
   }
 }
 
@@ -149,7 +153,11 @@ export async function openCase(question: string, channel = "tap", fromQueue = fa
     const hi = `${C.referralCreated.hi}. ${C.caseId.hi} ${r.case_id}.`;
     const en = `${C.referralCreated.en}. ${C.caseId.en} ${r.case_id}.`;
     addMsg({ role: "bot", cards: [r.card], spoken: L() === "hi" ? hi : en, spokenBi: { hi, en } });
-    set((x) => ({ caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open", caseClosedBy: null, counsellorMinimized: false }));
+    set((x) =>
+      x.caseId === r.case_id
+        ? { caseClosedBy: x.caseClosedBy, counsellorMinimized: x.counsellorMinimized }
+        : { caseId: r.case_id, caseStatus: "open", caseClosedBy: null, counsellorMinimized: false, counsellorMessages: [], seenCaseMsgs: [] },
+    );
     success();
   } catch (e) {
     if (fromQueue) throw e;
@@ -167,12 +175,13 @@ function applyCase(c: CaseSnap) {
   const s = get();
   if (c.id !== s.caseId) return;
   const who = c.counsellor || c.owner?.name || t(C.counsellor);
-  if (c.status === "in_progress" && s.caseStatus !== "in_progress") {
-    addMsg({ role: "system", text: t(C.picked).replace("{n}", who) });
+  const hasCounsellorReply = (c.messages || []).some((m) => m.sender === "counsellor") || s.counsellorMessages.some((m) => m.role === "counsellor");
+  if (c.status === "in_progress" && s.caseStatus !== "in_progress" && hasCounsellorReply) {
+    addCounsellorMsg({ role: "system", text: t(C.picked).replace("{n}", who) });
     success();
   }
   if (c.status === "resolved" && s.caseStatus !== "resolved") {
-    addMsg({ role: "system", text: t(C.closed) });
+    addCounsellorMsg({ role: "system", text: t(C.closed) });
     maybeAskRating("counsellor");
   }
   if (c.status === "closed" && s.caseStatus !== "closed") maybeAskRating("counsellor");
@@ -184,13 +193,17 @@ function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?
   const s = get();
   if (s.seenCaseMsgs.includes(m.id)) return;
   set((x) => ({ seenCaseMsgs: [...x.seenCaseMsgs, m.id] }));
+  if (m.sender === "user") {
+    addCounsellorMsg({ id: m.id, role: "user", text: m.text, channel: "text" });
+    return;
+  }
   if (m.sender !== "counsellor") return;
   const hiText = /[\u0900-\u097F]/.test(m.text);
-  const id = addMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text, lang: hiText ? "hi" : "en", spokenBi: hiText ? { hi: m.text, en: "" } : { hi: "", en: m.text } });
+  const id = addCounsellorMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text, lang: hiText ? "hi" : "en", spokenBi: hiText ? { hi: m.text, en: "" } : { hi: "", en: m.text } });
   // Other language for the second line and the second 🔊 chip; skipped silently if unavailable.
   api<{ text: string | null }>("/v1/translate", { body: { text: m.text, to: hiText ? "en" : "hi" }, timeout: 10_000 })
     .then((tr) => {
-      if (tr.text && tr.text !== m.text) updateMsg(id, { alt: tr.text, spokenBi: hiText ? { hi: m.text, en: tr.text } : { hi: tr.text, en: m.text } });
+      if (tr.text && tr.text !== m.text) updateCounsellorMsg(id, { alt: tr.text, spokenBi: hiText ? { hi: m.text, en: tr.text } : { hi: tr.text, en: m.text } });
     })
     .catch(() => {});
 }
