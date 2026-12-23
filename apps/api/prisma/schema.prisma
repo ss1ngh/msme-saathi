@@ -12,22 +12,25 @@ datasource db {
 
 /// One app install (device). The id is random; nothing identifies the person.
 model Session {
-  id         String     @id
-  createdAt  DateTime   @default(now())
-  lastSeenAt DateTime   @default(now())
-  lang       String     @default("hi")
-  partner    String     @default("A") // partner channel A–D (D17)
-  source     String     @default("direct") // sidbi | dia | qr | direct | simulate
-  persona    String? // demo persona key, if loaded from presenter tools
-  platform   String? // android | ios
-  appVersion String?
-  flags      String     @default("{}") // JSON journey flags (compliance viewed, pack downloaded, manual steps…)
-  cash       String? // JSON {sales, expenses, surplus}
-  consents   Consent[]
-  profile    Profile?
-  documents  Document[]
-  messages   Message[]
-  cases      Case[]
+  id                  String               @id
+  createdAt           DateTime             @default(now())
+  lastSeenAt          DateTime             @default(now())
+  lang                String               @default("hi")
+  partner             String               @default("A") // partner channel A–D (D17)
+  source              String               @default("direct") // sidbi | dia | qr | direct | simulate
+  persona             String? // demo persona key, if loaded from presenter tools
+  platform            String? // android | ios
+  appVersion          String?
+  flags               String               @default("{}") // JSON journey flags (compliance viewed, pack downloaded, manual steps…)
+  cash                String? // JSON {sales, expenses, surplus}
+  consents            Consent[]
+  profile             Profile?
+  documents           Document[]
+  messages            Message[]
+  cases               Case[]
+  documentExtractions DocumentExtraction[]
+  financialPeriods    FinancialPeriod[]
+  riskSnapshots       RiskSnapshot[]
 }
 
 model Consent {
@@ -54,22 +57,27 @@ model Profile {
   turn      String
   goal      String
   updatedAt DateTime @updatedAt
+
+  @@index([sector])
+  @@index([district])
 }
 
 model Document {
-  id           String   @id @default(cuid())
-  sessionId    String
-  session      Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  typ          String // kyc | udyam | bank | itr | gstc | cashflow | other | pending
-  status       String // recognised | unclear | rejected | template | pending
-  method       String
-  confidence   Float    @default(0)
-  maskedFields String   @default("{}") // JSON; ID numbers are masked before this is written
-  filePath     String? // AES-256-GCM encrypted blob on disk; removed after expiry
-  mime         String?
-  sizeBytes    Int      @default(0)
-  createdAt    DateTime @default(now())
-  expiresAt    DateTime
+  id               String              @id @default(cuid())
+  sessionId        String
+  session          Session             @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  typ              String // kyc | udyam | bank | itr | gstc | gstr1 | gstr3b | financial_statement | cashflow | other | pending
+  status           String // recognised | unclear | rejected | template | pending
+  method           String
+  confidence       Float               @default(0)
+  maskedFields     String              @default("{}") // JSON; ID numbers are masked before this is written
+  filePath         String? // AES-256-GCM encrypted blob on disk; removed after expiry
+  mime             String?
+  sizeBytes        Int                 @default(0)
+  createdAt        DateTime            @default(now())
+  expiresAt        DateTime
+  extraction       DocumentExtraction?
+  financialPeriods FinancialPeriod[]
 }
 
 model Message {
@@ -87,24 +95,24 @@ model Message {
 }
 
 model Case {
-  id           String        @id
-  sessionId    String
-  session      Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  status       String        @default("open") // open | in_progress | resolved
-  lang         String
-  question     String
-  ownerId      String
-  owner        String // role label, e.g. "Partner association counsellor, Varanasi"
-  ownerName    String
-  sla          String
-  slaDue       DateTime
-  context      String // JSON, consented context only
-  counsellor   String?
-  partner      String        @default("A")
-  createdAt    DateTime      @default(now())
-  acceptedAt   DateTime?
-  closedAt     DateTime?
-  messages     CaseMessage[]
+  id         String        @id
+  sessionId  String
+  session    Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status     String        @default("open") // open | in_progress | resolved
+  lang       String
+  question   String
+  ownerId    String
+  owner      String // role label, e.g. "Partner association counsellor, Varanasi"
+  ownerName  String
+  sla        String
+  slaDue     DateTime
+  context    String // JSON, consented context only
+  counsellor String?
+  partner    String        @default("A")
+  createdAt  DateTime      @default(now())
+  acceptedAt DateTime?
+  closedAt   DateTime?
+  messages   CaseMessage[]
 }
 
 model CaseMessage {
@@ -161,4 +169,140 @@ model Audit {
 
   @@index([ts])
   @@index([sessionId])
+}
+
+/// Statement-level extraction state and reconciliation for one uploaded document.
+model DocumentExtraction {
+  id                      String    @id @default(cuid())
+  documentId              String    @unique
+  document                Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sessionId               String
+  session                 Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status                  String    @default("pending") // pending | processing | verified | needs_review | failed
+  failureReason           String? // unconfigured | password_protected | corrupt | unsupported | duplicate | overlap | low_confidence | missing_period | reconciliation_failed | scanned_pdf
+  duplicateOfId           String?
+  contentHash             String?
+  extractionMethod        String? // pdf_text_llm | vision_llm | manual_review
+  extractorModel          String?
+  confidence              Float?
+  periodStart             DateTime?
+  periodEnd               DateTime?
+  openingPaise            BigInt?
+  closingPaise            BigInt?
+  totalCreditsPaise       BigInt?
+  totalDebitsPaise        BigInt?
+  reconciliationDiffPaise BigInt?
+  statementMonthCount     Int       @default(0)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([sessionId, status])
+  @@index([sessionId, contentHash])
+  @@index([status])
+}
+
+/// One calendar month (IST) of financial facts. Money is integer paise; null means unknown, never zero.
+model FinancialPeriod {
+  id          String    @id @default(cuid())
+  sessionId   String
+  session     Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  documentId  String?
+  document    Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  kind        String // bank | gst_1 | gst_3b | financial_statement
+  periodStart DateTime
+  periodEnd   DateTime
+
+  openingPaise           BigInt?
+  closingPaise           BigInt?
+  totalCreditsPaise      BigInt?
+  totalDebitsPaise       BigInt?
+  ownAccountCreditsPaise BigInt?
+  loanDisbursalPaise     BigInt?
+  reversalsRefundsPaise  BigInt?
+  emiPaise               BigInt?
+  emiConfirmed           Boolean?
+  inwardBounces          Int?
+  presentedDebits        Int?
+
+  gstTaxablePaise      BigInt?
+  gstZeroRatedPaise    BigInt?
+  gstExemptPaise       BigInt?
+  gstOutwardTotalPaise BigInt?
+  gstFilingDueDate     DateTime?
+  gstFiledAt           DateTime?
+
+  patPaise                BigInt?
+  depreciationPaise       BigInt?
+  interestPaise           BigInt?
+  principalDuePaise       BigInt?
+  totalBorrowingsPaise    BigInt?
+  currentAssetsPaise      BigInt?
+  currentLiabilitiesPaise BigInt?
+  equityPaise             BigInt?
+  receivablesPaise        BigInt?
+  creditSalesPaise        BigInt?
+
+  reconciliationDiffPaise BigInt?
+  status                  String    @default("needs_review") // verified | needs_review
+  reviewNote              String?
+  reviewedBy              String?
+  reviewedAt              DateTime?
+  confidence              Float?
+  extractionMethod        String?
+  formulaVersion          String    @default("v1")
+  computedAt              DateTime  @default(now())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@unique([documentId, kind, periodStart, periodEnd])
+  @@index([sessionId, kind, periodStart])
+  @@index([sessionId, status])
+  @@index([status, kind])
+  @@index([documentId])
+}
+
+/// Immutable-ish computed risk result; latest snapshot is read by the dashboard and never recomputed on load.
+model RiskSnapshot {
+  id                      String   @id @default(cuid())
+  sessionId               String
+  session                 Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  band                    String // Ready for lender review | Needs work | High concern | Insufficient data
+  score                   Int?
+  topReason               String?
+  coveragePct             Int      @default(0)
+  documentCompletenessPct Int      @default(0)
+  verifiedBankMonths      Int      @default(0)
+  needsReviewCount        Int      @default(0)
+  reasonsJson             String   @default("[]")
+  metricsJson             String   @default("{}")
+  hardFlagsJson           String   @default("[]")
+  configVersion           String
+  formulaVersion          String
+  isLatest                Boolean  @default(true)
+  computedAt              DateTime @default(now())
+
+  @@index([sessionId, computedAt(sort: Desc)])
+  @@index([sessionId, isLatest])
+  @@index([band, isLatest, computedAt(sort: Desc)])
+}
+
+/// Reviewed counsellor guidance. sourceUrl and lastVerified are required for every row.
+model AdvisoryContent {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  sector       String? // null = universal; otherwise matches Profile.sector
+  category     String // universal_rule | sector_risk | missing_docs | discovery_question | scheme | compliance
+  title        String
+  body         String
+  sourceUrl    String
+  lastVerified DateTime
+  version      String
+  reviewedBy   String?
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([sector, active])
+  @@index([category])
 }

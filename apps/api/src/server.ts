@@ -6,6 +6,7 @@ import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import appRoutes from "./routes/app";
 import dashboardRoutes, { systemInfo } from "./routes/dashboard";
+import financialRoutes from "./routes/financial";
 import { db } from "./db";
 import { purgeExpired } from "./server/state";
 
@@ -52,6 +53,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
 
   await app.register(appRoutes, { prefix: "/v1" });
   await app.register(dashboardRoutes, { prefix: "/v1" });
+  await app.register(financialRoutes, { prefix: "/v1" });
 
   app.setErrorHandler((err, req, reply) => {
     const status = (err as { statusCode?: number }).statusCode || 500;

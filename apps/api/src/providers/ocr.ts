@@ -9,9 +9,9 @@ import type { Bytes, OCR, OcrResult } from "@saathi/shared";
 import { env, DATA_DIR } from "../env";
 
 export const VISION_PROMPT = `This image was uploaded by an Indian micro-enterprise owner to a credit-readiness checklist. Identify the document.
-Types: kyc (Aadhaar or PAN card), udyam (Udyam registration certificate), bank (bank statement or passbook), itr (income tax return or acknowledgement), gstc (GST registration certificate), cashflow (cash-flow statement), other.
+Types: kyc (Aadhaar or PAN card), udyam (Udyam registration certificate), bank (bank statement or passbook), itr (income tax return or acknowledgement), gstc (GST registration certificate), gstr1 (GSTR-1 return), gstr3b (GSTR-3B return), financial_statement (balance sheet or profit & loss statement), cashflow (cash-flow statement), other.
 legible=false if the image is blurred, dark or cut off. confidence is 0 to 1.
-Return only JSON: {"type":"kyc|udyam|bank|itr|gstc|cashflow|other","legible":true,"confidence":0.0,"name":"holder or business name if visible else empty","period":"date or period if visible else empty","last4":"last 4 characters of any ID or account number, else empty","fields":{}}.
+Return only JSON: {"type":"kyc|udyam|bank|itr|gstc|gstr1|gstr3b|financial_statement|cashflow|other","legible":true,"confidence":0.0,"name":"holder or business name if visible else empty","period":"date or period if visible else empty","last4":"last 4 characters of any ID or account number, else empty","fields":{}}.
 Add type-specific fields when visible: bank: {"bank_name":"...","branch":"...","ifsc":"...","account_type":"..."}; udyam: {"industry":"...","enterprise_type":"...","organisation_type":"..."}; kyc: {"document_type":"Aadhaar|PAN"}; itr: {"document_type":"ITR-1..."}; gstc: {"legal_name":"...","trade_name":"...","registration_date":"..."}.
 Never return a full ID or account number; return only the last 4 characters in last4.`;
 
@@ -257,6 +257,8 @@ export function classifyText(rawInput: string): OcrResult {
   const rules: [string, RegExp][] = [
     ["udyam", /udyam|उद्यम|registration certificate.*msme|msme registration/],
     ["itr", /income tax return|itr-?\d|acknowledg|assessment year|आयकर/],
+    ["gstr3b", /gstr[- ]?3b/],
+    ["gstr1", /gstr[- ]?1\b|outward supplies/],
     ["gstc", /gstin|goods and services tax|form gst reg|जीएसटी/],
     ["bank", /passbook|statement of account|account statement|ifsc|withdrawal|deposit|balance|पासबुक/],
     ["kyc", /aadhaar|आधार|unique identification|income tax department.*permanent account|permanent account number|\bpan\b/],

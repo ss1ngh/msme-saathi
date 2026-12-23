@@ -8,8 +8,10 @@ import { getSTT, getTTS, sanitizeTranscript } from "../providers/speech";
 import { getOCRChain } from "../providers/ocr";
 import { renderPack, packFilename } from "../pdf/pack";
 import { detectLang, translate } from "../server/translate";
-import { encryptToDisk, removeFile } from "../server/crypto";
+import { decryptFromDisk, encryptToDisk, removeFile } from "../server/crypto";
 import { applyReading, CHECKLIST_TYPES } from "../server/documents";
+import { extractBankStatement } from "../services/financialExtraction";
+import { recomputeRiskSnapshot } from "../services/financialSnapshots";
 import { audit, logEvent } from "../server/events";
 import { newSessionId, requireSession, sessionToken } from "../server/auth";
 import { rateLimit } from "../server/ratelimit";
@@ -117,6 +119,7 @@ export default async function appRoutes(app: FastifyInstance) {
     const existed = await db.profile.findUnique({ where: { sessionId: sid } });
     await trackPlan(sid, b.lang || null, () => db.profile.upsert({ where: { sessionId: sid }, create: { sessionId: sid, ...data }, update: data }));
     if (!existed) await logEvent({ type: "profile_completed", sessionId: sid, lang: b.lang, channel: "tap", district: data.district.split(",")[0].trim() });
+    await recomputeRiskSnapshot(sid).catch(() => null);
     return sessionState(sid);
   });
 
@@ -247,19 +250,26 @@ export default async function appRoutes(app: FastifyInstance) {
       }
       await logEvent({ type: "document_uploaded", sessionId: sid, lang, channel: "upload", docType: preType });
 
+      const extractIfBank = async (outcome: Awaited<ReturnType<typeof applyReading>>) => {
+        if (outcome.status === "recognised" && outcome.type === "bank") {
+          // Extract while the upload buffer is still in memory; failures are persisted as needs_review.
+          await extractBankStatement({ documentId: doc.id, sessionId: sid, buffer: buf, mime, method: outcome.method });
+        }
+        return outcome;
+      };
       // Pre-selected from a checklist "Upload" button: trust the user's choice, still screen legibility if a reader exists.
-      if (preType && !mime.startsWith("image/")) return applyReading(doc.id, { type: preType, legible: true, confidence: 1 }, "manual (from checklist button)", lang, t0);
+      if (preType && !mime.startsWith("image/")) return extractIfBank(await applyReading(doc.id, { type: preType, legible: true, confidence: 1 }, "manual (from checklist button)", lang, t0));
       const chain = mime.startsWith("image/") ? getOCRChain() : [];
       for (const reader of chain) {
         try {
           const r = await reader.read(buf, mime);
           if (preType && r.legible && r.confidence >= 0.6 && r.type !== preType) r.type = preType; // user's explicit choice wins on type
-          return applyReading(doc.id, r, reader.provider, lang, t0);
+          return extractIfBank(await applyReading(doc.id, r, reader.provider, lang, t0));
         } catch (e) {
           req.log.warn({ err: e, reader: reader.provider }, "document reader failed; trying next");
         }
       }
-      if (preType) return applyReading(doc.id, { type: preType, legible: true, confidence: 1 }, "manual (from checklist button)", lang, t0);
+      if (preType) return extractIfBank(await applyReading(doc.id, { type: preType, legible: true, confidence: 1 }, "manual (from checklist button)", lang, t0));
       await audit({ sessionId: sid, action: "document", step: "reader", result: "no reader available → manual type picker", ok: false });
       return { document_id: doc.id, status: "needs_type", type: "pending", legible: true, confidence: 0, name: null, period: null, last4: null, method: "manual", cards: [{ type: "doc_picker", uploadId: doc.id }], docs: await docsOf(sid, profileOf(await getSession(sid))) };
     },
@@ -273,7 +283,16 @@ export default async function appRoutes(app: FastifyInstance) {
       const b = req.body as { type: string; lang?: Lang };
       const doc = await db.document.findUnique({ where: { id } });
       if (!doc || doc.sessionId !== req.sessionId) return reply.code(404).send({ error: "not_found" });
-      return applyReading(id, { type: b.type, legible: true, confidence: 1 }, "manual type picker", langOf(b.lang), Date.now());
+      const out = await applyReading(id, { type: b.type, legible: true, confidence: 1 }, "manual type picker", langOf(b.lang), Date.now());
+      if (out.status === "recognised" && out.type === "bank" && doc.filePath) {
+        try {
+          const buf = decryptFromDisk(doc.filePath);
+          await extractBankStatement({ documentId: doc.id, sessionId: doc.sessionId, buffer: buf, mime: doc.mime || "application/octet-stream", method: out.method });
+        } catch (e) {
+          req.log.warn({ err: e }, "bank extraction skipped: could not read stored file");
+        }
+      }
+      return out;
     },
   );
 
