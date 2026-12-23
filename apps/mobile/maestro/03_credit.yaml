@@ -1,0 +1,20 @@
+appId: host.exp.Exponent
+name: credit checklist + cash-flow template
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- tapOn: "ऋण तत्परता"
+- extendedWaitUntil: { visible: "Relevant schemes \\(information only\\)", timeout: 20000 }
+- assertVisible: "Income tax returns \\(last 2 years\\)"
+- assertVisible: ".*तत्परता पैक डाउनलोड करें.*"
+# gallery + blurry photo upload: manual check — verified on device (iOS photo picker not automated)
+# cash-flow template (from the checklist button)
+- tapOn: "टेम्पलेट भरें"
+- extendedWaitUntil: { visible: "सरल नकदी-प्रवाह", timeout: 15000 }
+- tapOn: "हर महीने की बिक्री (₹)"
+- inputText: "120000"
+- tapOn: "हर महीने का खर्च (₹)"
+- inputText: "92000"
+- tapOn: "सरल नकदी-प्रवाह"
+- tapOn: "सहेजें"
+- extendedWaitUntil: { visible: ".*28,000.*", timeout: 15000 }

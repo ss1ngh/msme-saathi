@@ -1,0 +1,7 @@
+appId: host.exp.Exponent
+name: handoff request
+---
+- runFlow: _open.yaml
+- tapOn: "बातचीत, tab.*"
+- runFlow: { file: _ask.yaml, env: { Q: "मैं किसी सलाहकार से बात करना चाहती हूँ", EXPECT: ".*रेफ़रल बन गया.*" } }
+- assertVisible: ".*SAA-.*"

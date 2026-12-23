@@ -1,0 +1,14 @@
+appId: host.exp.Exponent
+name: compliance + source sheet
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- tapOn: "अनुपालन मार्गदर्शक →.*"
+- extendedWaitUntil: { visible: "Source .*v1.3", timeout: 20000 }
+- assertVisible: ".*(GST|Udyam|ITR|payment).*"
+- tapOn: { text: "Source .*", index: 0 }
+- assertVisible: "स्वीकृत पाठ"
+- assertVisible: "SIDBI सत्यापन बाकी.*"
+- assertVisible: "आधिकारिक पेज खोलें.*"
+- tapOn: "Close"
+- assertVisible: { id: "composer-input" }

@@ -1,0 +1,8 @@
+appId: host.exp.Exponent
+name: handoff counsellor reply shown
+---
+- runFlow: _open.yaml
+- tapOn: "बातचीत, tab.*"
+- extendedWaitUntil: { visible: ".*ने आपका केस ले लिया है.*", timeout: 30000 }
+- extendedWaitUntil: { visible: ".*नमस्ते मीना जी, मैं आपकी फ़ाइल देख रही हूँ.*", timeout: 30000 }
+- assertVisible: ".*सलाहकार से जुड़े हैं.*"

@@ -1,0 +1,34 @@
+{
+ "version": "2026-12-16",
+ "statuses": {
+  "live": { "en": "Live in this build", "hi": "इस बिल्ड में चालू" },
+  "pilot": { "en": "Pilot configuration", "hi": "पायलट कॉन्फ़िगरेशन" },
+  "planned": { "en": "Planned", "hi": "योजना में" }
+ },
+ "capabilities": [
+  { "id": "bilingual", "status": "live", "reqs": ["D1", "V1"], "title": { "en": "Hindi and English, mobile-first Android app", "hi": "हिंदी और अंग्रेज़ी, मोबाइल-फ़र्स्ट Android ऐप" } },
+  { "id": "deeplink", "status": "live", "reqs": ["D1", "D2", "D17"], "title": { "en": "QR / deep-link onboarding with partner channel code (A–D)", "hi": "QR / डीप-लिंक से शुरुआत, साझेदार चैनल कोड (A–D) के साथ" } },
+  { "id": "consent", "status": "live", "reqs": ["D11", "V2", "S8"], "title": { "en": "DPDP consent manager: purpose, minimisation, withdrawal, delete my data", "hi": "DPDP सहमति प्रबंधन: उद्देश्य, न्यूनतम डेटा, सहमति वापसी, डेटा हटाएँ" } },
+  { "id": "profile", "status": "live", "reqs": ["D3", "V3"], "title": { "en": "Consented profile captured once, reused by every agent", "hi": "सहमति से एक बार प्रोफ़ाइल, हर एजेंट में दोबारा उपयोग" } },
+  { "id": "agents", "status": "live", "reqs": ["D4", "V4", "V5", "V7", "V10", "V11"], "title": { "en": "3 AI agents (Compliance, Credit Readiness, Market Access) + 2 guided packs (Business Setup, Referral)", "hi": "3 AI एजेंट (अनुपालन, ऋण तत्परता, बाज़ार पहुँच) + 2 गाइडेड पैक (व्यवसाय शुरुआत, रेफ़रल)" } },
+  { "id": "routing", "status": "live", "reqs": ["D5", "S4"], "title": { "en": "Intent detection and routing (AI router with deterministic Hindi/English/Hinglish fallback)", "hi": "इरादे की पहचान और रूटिंग (AI राउटर, साथ में हिंदी/अंग्रेज़ी/हिंग्लिश नियम-आधारित विकल्प)" } },
+  { "id": "guardrails", "status": "live", "reqs": ["D8", "D9", "D18", "S4", "V12"], "title": { "en": "Guardrails: scope guard, policy guard, confidence gate 0.70, numeric grounding check", "hi": "सुरक्षा: दायरा जाँच, नीति जाँच, 0.70 भरोसा सीमा, संख्या-आधारित सत्यापन" } },
+  { "id": "content", "status": "live", "reqs": ["D10", "D15", "V5"], "title": { "en": "Approved, versioned content; every answer cites its source; audit log per answer", "hi": "स्वीकृत, संस्करण-युक्त सामग्री; हर जवाब का स्रोत; हर जवाब का ऑडिट लॉग" } },
+  { "id": "voice", "status": "live", "reqs": ["S1"], "note": { "en": "Pilot extension: requested by SIDBI after the deck", "hi": "पायलट विस्तार: डेक के बाद SIDBI के अनुरोध पर" }, "title": { "en": "Voice questions and spoken replies in Hindi and English", "hi": "हिंदी और अंग्रेज़ी में बोलकर सवाल और सुनकर जवाब" } },
+  { "id": "ocr", "status": "live", "reqs": ["S2"], "note": { "en": "Pilot extension: requested by SIDBI after the deck", "hi": "पायलट विस्तार: डेक के बाद SIDBI के अनुरोध पर" }, "title": { "en": "Document / photo upload: recognised, ID numbers masked, checklist ticked", "hi": "दस्तावेज़ / फ़ोटो अपलोड: पहचान, आईडी नंबर छिपाए जाते हैं, चेकलिस्ट अपडेट" } },
+  { "id": "pack", "status": "live", "reqs": ["S3", "V9"], "title": { "en": "Credit-readiness pack as a PDF (Hindi or English)", "hi": "ऋण तत्परता पैक PDF में (हिंदी या अंग्रेज़ी)" } },
+  { "id": "handoff", "status": "live", "reqs": ["S5", "D6", "D13", "V12"], "title": { "en": "Human handoff: case ID, owner, SLA, consented context, live counsellor chat", "hi": "सलाहकार से जुड़ना: केस आईडी, ज़िम्मेदार, SLA, सहमति से जानकारी, लाइव बातचीत" } },
+  { "id": "plan", "status": "live", "reqs": ["D7", "D12", "V13", "V15"], "title": { "en": "Action plan with progress and reminders in the chosen language", "hi": "प्रगति और आपकी भाषा में याद दिलाने वाली कार्य योजना" } },
+  { "id": "telemetry", "status": "live", "reqs": ["D14", "D16", "S6"], "title": { "en": "Anonymised events and KPI API for the SIDBI dashboard", "hi": "SIDBI डैशबोर्ड के लिए गुमनाम इवेंट और KPI API" } },
+  { "id": "satisfaction", "status": "live", "reqs": ["D16"], "title": { "en": "Sampled satisfaction rating (1–5) after key journeys", "hi": "मुख्य कामों के बाद संतुष्टि रेटिंग (1–5)" } },
+  { "id": "offline", "status": "live", "reqs": ["S4"], "title": { "en": "Offline: rules router inside the app keeps checklists working without network", "hi": "ऑफ़लाइन: ऐप के अंदर नियम-आधारित राउटर, बिना नेटवर्क भी चेकलिस्ट" } },
+  { "id": "portability", "status": "live", "reqs": ["S9"], "title": { "en": "Provider abstraction (LLM, speech, OCR), OpenAPI spec, full JSON/CSV export", "hi": "प्रदाता बदलने की सुविधा (LLM, आवाज़, OCR), OpenAPI, पूरा JSON/CSV निर्यात" } },
+  { "id": "india_hosting", "status": "pilot", "reqs": ["S8"], "title": { "en": "Backend and AI providers hosted in an India region (Docker deploy, region-configurable providers)", "hi": "बैकएंड और AI प्रदाता भारत क्षेत्र में (Docker डिप्लॉय, क्षेत्र चुनने योग्य प्रदाता)" } },
+  { "id": "bhashini", "status": "pilot", "reqs": ["S1", "S8"], "title": { "en": "Bhashini (Government of India) speech, switchable by configuration", "hi": "भाषिणी (भारत सरकार) आवाज़ सेवा, कॉन्फ़िगरेशन से चालू" } },
+  { "id": "dashboard", "status": "pilot", "reqs": ["S6"], "title": { "en": "SIDBI programme dashboard (separate team, connects through the API)", "hi": "SIDBI कार्यक्रम डैशबोर्ड (अलग टीम, API से जुड़ा)" } },
+  { "id": "content_workflow", "status": "planned", "reqs": ["D10"], "title": { "en": "Content team review workflow to clear 'needs verification' on every item", "hi": "हर सामग्री का 'सत्यापन बाकी' हटाने के लिए समीक्षा प्रक्रिया" } },
+  { "id": "regional", "status": "planned", "reqs": ["S1"], "title": { "en": "More regional languages (Marathi, Tamil, Bengali …) via Bhashini", "hi": "और क्षेत्रीय भाषाएँ (मराठी, तमिल, बांग्ला …) भाषिणी से" } },
+  { "id": "push", "status": "planned", "reqs": ["D7"], "title": { "en": "Server push notifications (this build uses on-device reminders)", "hi": "सर्वर पुश सूचनाएँ (इस बिल्ड में फ़ोन पर ही याद दिलाना)" } },
+  { "id": "never", "status": "live", "reqs": ["D18", "V14"], "title": { "en": "Never: statutory filing, credit scoring, bureau feeds, live brokerage, auto-booking", "hi": "कभी नहीं: वैधानिक फ़ाइलिंग, क्रेडिट स्कोरिंग, ब्यूरो डेटा, लाइव ब्रोकरेज, ऑटो-बुकिंग" } }
+ ]
+}

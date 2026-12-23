@@ -1,0 +1,6 @@
+appId: host.exp.Exponent
+---
+- tapOn: { id: "composer-input" }
+- inputText: ${Q}
+- tapOn: { id: "composer-send" }
+- extendedWaitUntil: { visible: "${EXPECT}", timeout: 20000 }

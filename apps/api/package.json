@@ -1,0 +1,36 @@
+{
+  "name": "@saathi/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "tsx src/setup.ts",
+    "dev": "npm run setup && tsx watch src/index.ts",
+    "start": "npm run setup && tsx src/index.ts",
+    "seed": "tsx src/seed.ts",
+    "openapi": "tsx src/scripts/openapi.ts",
+    "db:postgres": "sed -i.bak 's/provider = \"sqlite\"/provider = \"postgresql\"/' prisma/schema.prisma && prisma generate",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/multipart": "^9.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^5.0.0",
+    "@prisma/client": "6.19.3",
+    "@react-pdf/renderer": "^4.9.2",
+    "@saathi/shared": "*",
+    "dotenv": "^17.0.0",
+    "fastify": "^5.12.10",
+    "ffmpeg-static": "^5.2.0",
+    "prisma": "6.19.3",
+    "react": "19.3.0",
+    "tesseract.js": "^7.0.0",
+    "tsx": "^4.23.16",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0"
+  }
+}

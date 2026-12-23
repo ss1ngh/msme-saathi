@@ -1,0 +1,8 @@
+appId: host.exp.Exponent
+name: market access
+---
+- runFlow: _open.yaml
+- tapOn: "बातचीत, tab.*"
+- runFlow: { file: _ask.yaml, env: { Q: "मैं अपने हथकरघा उत्पाद और कहाँ बेच सकती हूँ?", EXPECT: "आपके लिए बाज़ार विकल्प" } }
+- assertVisible: "Market options matched to your profile"
+- assertVisible: ".*✓ मेल.*"

@@ -1,0 +1,11 @@
+appId: host.exp.Exponent
+---
+- stopApp
+- openLink: "exp://127.0.0.1:8082?__expo_disable_fab=1&__expo_disable_onboarding=1"
+- tapOn: { text: "Open", optional: true }
+- tapOn: { text: "Continue", optional: true }
+- pressKey: Enter
+- tapOn: { text: "Close", optional: true }
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { visible: ".*(MSME|साथी).*", timeout: 120000 }
+- tapOn: { text: "Continue", optional: true }

@@ -1,0 +1,9 @@
+appId: host.exp.Exponent
+name: withdraw consent
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- tapOn: "सेटिंग्स"
+- tapOn: "सहमति वापस लें"
+- tapOn: "आगे बढ़ें"
+- extendedWaitUntil: { visible: "MSME साथी में आपका स्वागत है", timeout: 15000 }

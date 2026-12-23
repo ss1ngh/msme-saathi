@@ -1,0 +1,19 @@
+{
+ "version": "v1.0",
+ "description": "Vetted counsellor directory used by the referral router (D13). DEMO ENTRIES: all names are fictional. SIDBI and partner associations replace these with vetted staff before the pilot.",
+ "default_sla": { "days": 2, "label": { "en": "2 working days", "hi": "2 कार्य दिवस" } },
+ "entries": [
+  { "id": "VNS-01", "district": "Varanasi", "state": "Uttar Pradesh", "partner_channels": ["A", "B", "C", "D"],
+    "name": "Sunita Verma (demo)", "role": { "en": "Partner association counsellor, Varanasi", "hi": "साझेदार संघ सलाहकार, वाराणसी" },
+    "org": "Demo Weavers' Association (fictional)", "langs": ["hi", "en"], "sectors": ["handloom", "mfg", "retail", "services", "food"], "sla_days": 2 },
+  { "id": "VNS-02", "district": "Varanasi", "state": "Uttar Pradesh", "partner_channels": ["A", "B", "C", "D"],
+    "name": "Imran Qureshi (demo)", "role": { "en": "MSME facilitation counsellor, Varanasi", "hi": "एमएसएमई सुविधा सलाहकार, वाराणसी" },
+    "org": "Demo District MSME Desk (fictional)", "langs": ["hi"], "sectors": ["handloom", "mfg"], "sla_days": 2 },
+  { "id": "PNE-01", "district": "Pune", "state": "Maharashtra", "partner_channels": ["A", "B", "C", "D"],
+    "name": "Anjali Kulkarni (demo)", "role": { "en": "Startup and MSME counsellor, Pune", "hi": "स्टार्टअप और एमएसएमई सलाहकार, पुणे" },
+    "org": "Demo Food Processors' Forum (fictional)", "langs": ["en", "hi"], "sectors": ["food", "retail", "services", "mfg", "handloom"], "sla_days": 2 },
+  { "id": "GEN-01", "district": "*", "state": "*", "partner_channels": ["A", "B", "C", "D"],
+    "name": "Saathi Helpdesk (demo)", "role": { "en": "SIDBI Saathi helpdesk counsellor", "hi": "SIDBI साथी हेल्पडेस्क सलाहकार" },
+    "org": "Demo central desk (fictional)", "langs": ["hi", "en"], "sectors": ["*"], "sla_days": 2 }
+ ]
+}

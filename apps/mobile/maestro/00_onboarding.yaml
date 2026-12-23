@@ -1,0 +1,20 @@
+appId: host.exp.Exponent
+name: onboarding as Meena (Hindi)
+---
+- clearState
+- runFlow: _open.yaml
+- tapOn: "हिन्दी"
+- assertVisible: "MSME साथी में आपका स्वागत है"
+- tapOn: "आगे बढ़ें"
+- assertVisible: "आपकी सहमति"
+- tapOn: "मैं सहमत हूँ"
+- tapOn: { text: "Allow", optional: true }
+- assertVisible: "आपकी व्यवसाय प्रोफ़ाइल"
+- tapOn: "आपका नाम (वैकल्पिक)"
+- inputText: "Meena"
+- hideKeyboard
+- scrollUntilVisible: { element: "Varanasi", direction: DOWN }
+- tapOn: "Varanasi"
+- scrollUntilVisible: { element: "प्रोफ़ाइल सहेजें", direction: DOWN }
+- tapOn: "प्रोफ़ाइल सहेजें"
+- assertVisible: "नमस्ते, Meena जी.*"

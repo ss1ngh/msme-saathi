@@ -1,0 +1,11 @@
+appId: host.exp.Exponent
+name: offline compliance answer (API stopped)
+---
+- runFlow: _open.yaml
+- longPressOn: { id: "orb" }
+- scrollUntilVisible: { element: "Meena · हिन्दी", direction: DOWN }
+- tapOn: "Meena · हिन्दी"
+- extendedWaitUntil: { visible: "नमस्ते, Meena जी.*", timeout: 15000 }
+- tapOn: "अनुपालन मार्गदर्शक →.*"
+- extendedWaitUntil: { visible: ".*ऑफ़लाइन नियम.*", timeout: 30000 }
+- assertVisible: "Source .*v1.3"

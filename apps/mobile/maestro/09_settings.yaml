@@ -1,0 +1,17 @@
+appId: host.exp.Exponent
+name: Settings (About, Assurance, language)
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- tapOn: "सेटिंग्स"
+- assertVisible: "भाषा"
+- scrollUntilVisible: { element: ".*इस बिल्ड में चालू.*", direction: DOWN }
+- assertVisible: ".*D1 V1.*"
+- scrollUntilVisible: { element: ".*AI कभी भी ऋण, कानूनी या फ़ाइलिंग का फ़ैसला नहीं करता.*", direction: DOWN }
+- scrollUntilVisible: { element: "भाषा", direction: UP }
+- tapOn: "English"
+- assertVisible: "Settings"
+- assertVisible: "Language"
+- tapOn: "हिन्दी"
+- assertVisible: "सेटिंग्स"
+- tapOn: "Back"

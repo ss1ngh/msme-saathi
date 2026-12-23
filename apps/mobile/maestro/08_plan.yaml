@@ -1,0 +1,12 @@
+appId: host.exp.Exponent
+name: My plan + reminder
+---
+- runFlow: _open.yaml
+- tapOn: "मेरी योजना, tab.*"
+- assertVisible: "मेरी कार्य योजना"
+- assertVisible: ".*प्रोफ़ाइल पूरी.*"
+- assertVisible: ".*अनुपालन चेकलिस्ट देखी.*"
+- scrollUntilVisible: { element: ".*याद दिलाना भेजें.*", direction: DOWN }
+- tapOn: ".*याद दिलाना भेजें.*"
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { visible: ".*(याद दिलाना: |MSME Saathi).*", timeout: 15000 }

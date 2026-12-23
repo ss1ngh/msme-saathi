@@ -1,0 +1,12 @@
+appId: host.exp.Exponent
+name: Rohit persona via long-press on orb
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- longPressOn: { id: "orb" }
+- scrollUntilVisible: { element: "Rohit · English", direction: DOWN }
+- tapOn: "Rohit · English"
+- extendedWaitUntil: { visible: "Namaste, Rohit.*", timeout: 15000 }
+- assertVisible: "Business Setup →.*"
+- tapOn: "Business Setup →.*"
+- extendedWaitUntil: { visible: ".*Business setup: .*", timeout: 20000 }

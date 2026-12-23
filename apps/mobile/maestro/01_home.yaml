@@ -1,0 +1,13 @@
+appId: host.exp.Exponent
+name: Home tiles
+---
+- runFlow: _open.yaml
+- tapOn: "होम, tab.*"
+- assertVisible: "पहले यह"
+- assertVisible: "अनुपालन मार्गदर्शक.*"
+- assertVisible: "ऋण तत्परता"
+- assertVisible: "बाज़ार पहुँच"
+- assertVisible: "व्यवसाय शुरुआत"
+- assertVisible: "सलाहकार से बात"
+- assertVisible: "दस्तावेज़ / फ़ोटो भेजें"
+- assertVisible: ".*₹5 लाख के लिए ऋण तत्परता.*"
