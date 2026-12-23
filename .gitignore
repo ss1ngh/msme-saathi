@@ -19,3 +19,4 @@ apps/mobile/web-build/
 *.jks
 *.keystore
 !debug.keystore
+.neon
