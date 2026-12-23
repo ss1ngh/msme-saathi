@@ -42,6 +42,10 @@ export const C = {
   },
   voiceFailed: { en: "Couldn’t catch that. Please try again or type.", hi: "आवाज़ समझ नहीं आई। फिर से बोलें या लिखें।" },
   voiceEmpty: { en: "I didn’t hear anything. Please try again.", hi: "कुछ सुनाई नहीं दिया। फिर से कोशिश करें।" },
+  voiceSilent: {
+    en: "Couldn’t hear you. If a call or screen share is using the microphone, pause it and try again, or type your question.",
+    hi: "आपकी आवाज़ नहीं आई। अगर कॉल या स्क्रीन शेयर माइक इस्तेमाल कर रहा है, उसे रोककर फिर कोशिश करें, या सवाल लिखें।",
+  },
   uploadTitle: { en: "Send a document", hi: "दस्तावेज़ भेजें" },
   camera: { en: "Take a photo", hi: "फ़ोटो लें" },
   gallery: { en: "Choose from gallery", hi: "गैलरी से चुनें" },

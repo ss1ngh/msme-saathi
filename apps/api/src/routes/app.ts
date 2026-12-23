@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db";
 import { DEMO_MODE } from "../env";
 import { answer } from "../pipeline";
-import { getSTT, getTTS } from "../providers/speech";
+import { getSTT, getTTS, sanitizeTranscript } from "../providers/speech";
 import { getOCRChain } from "../providers/ocr";
 import { renderPack, packFilename } from "../pdf/pack";
 import { detectLang, translate } from "../server/translate";
@@ -162,7 +162,7 @@ export default async function appRoutes(app: FastifyInstance) {
       if (!stt) return reply.code(503).send({ error: "stt_unavailable", message: "Voice input is not configured on the server (set STT_PROVIDER and its key). Please type instead." });
       const t0 = Date.now();
       try {
-        const raw = (await stt.transcribe(buf, f.mimetype, lang)).trim();
+        const raw = sanitizeTranscript(await stt.transcribe(buf, f.mimetype, lang));
         // Whisper auto-detects; then decide the spoken language from the transcript (one LLM call at most).
         const d = await detectLang(raw);
         const text = d.text;
