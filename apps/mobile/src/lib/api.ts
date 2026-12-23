@@ -50,12 +50,13 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
   } catch (e) {
     clearTimeout(timer);
     if (e instanceof ApiError) throw e;
-    if (get().online) set({ online: false });
+    const timedOut = ctl.signal.aborted;
+    if (get().online || get().connecting !== timedOut) set({ online: false, connecting: timedOut });
     throw new ApiError(0, "network", "Network unavailable");
   } finally {
     clearTimeout(timer);
   }
-  if (!get().online) set({ online: true });
+  if (!get().online || get().connecting) set({ online: true, connecting: false });
   if (res.status === 401 && o.auth !== false) {
     // Token unknown to this server (e.g. server reset): start a fresh session once and retry.
     set({ token: null, sessionId: null });
@@ -152,7 +153,7 @@ export function uploadMultipart<T>(path: string, file: { uri: string; name: stri
     if (tok) xhr.setRequestHeader("authorization", `Bearer ${tok}`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
     xhr.onload = () => {
-      if (!get().online) set({ online: true });
+      if (!get().online || get().connecting) set({ online: true, connecting: false });
       let j: Record<string, unknown> = {};
       try {
         j = JSON.parse(xhr.responseText || "{}");
@@ -160,12 +161,12 @@ export function uploadMultipart<T>(path: string, file: { uri: string; name: stri
       if (xhr.status >= 200 && xhr.status < 300) resolve(j as T);
       else reject(new ApiError(xhr.status, String(j.error || "http_" + xhr.status), String(j.message || `HTTP ${xhr.status}`)));
     };
-    const fail = () => {
-      set({ online: false });
+    const fail = (timedOut: boolean) => {
+      set({ online: false, connecting: timedOut });
       reject(new ApiError(0, "network", "Network unavailable"));
     };
-    xhr.onerror = fail;
-    xhr.ontimeout = fail;
+    xhr.onerror = () => fail(false);
+    xhr.ontimeout = () => fail(true);
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields)) fd.append(k, v);
     fd.append(Object.keys(fields).includes("__field") ? fields.__field : path.includes("stt") ? "audio" : "file", file as unknown as Blob);
@@ -176,7 +177,7 @@ export function uploadMultipart<T>(path: string, file: { uri: string; name: stri
 /** Ping /v1/health; used by the offline banner's auto-retry. */
 export async function ping(): Promise<boolean> {
   try {
-    await api("/v1/health", { auth: false, timeout: 4000 });
+    await api("/v1/health", { auth: false, timeout: 30_000 });
     flushQueue();
     return true;
   } catch {

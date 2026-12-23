@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { AppState, Modal, Pressable, ScrollView, View } from "react-native";
 import { router, type ErrorBoundaryProps } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -28,24 +28,49 @@ export function ProgressRing({ done, total, size = 64 }: { done: number; total: 
   );
 }
 
-/** Network banner with automatic retry; never blocks the UI. */
+/** Network banner with exponential-backoff auto-retry and manual retry; never blocks the UI. */
 export function OfflineBanner() {
   const th = useTheme();
   const online = useStore((s) => s.online);
+  const connecting = useStore((s) => s.connecting);
   const lang = useLang();
+  const [retryKey, setRetryKey] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active" && !get().online) setRetryKey((k) => k + 1);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (online) return;
-    const t = setInterval(() => ping(), 8000);
-    return () => clearInterval(t);
-  }, [online]);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let attempt = 0;
+    const run = async () => {
+      const ok = await ping();
+      if (cancelled || ok) return;
+      attempt++;
+      timer = setTimeout(run, Math.min(1000 * 2 ** (attempt - 1), 30000));
+    };
+    run();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [online, retryKey]);
   if (online) return null;
   return (
-    <Pressable onPress={() => ping()} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, backgroundColor: th.amberSoft, paddingVertical: 7, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: th.line }} accessibilityRole="alert">
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, backgroundColor: th.amberSoft, paddingVertical: 7, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: th.line }} accessibilityRole="alert">
       <Icon name="cloud-offline-outline" size={20} color={th.amber} />
       <Txt size={12.5} color={th.ink} style={{ flex: 1 }}>
-        {tx(C.offline, lang)}
+        {tx(connecting ? C.connecting : C.offline, lang)}
       </Txt>
-    </Pressable>
+      <Pressable onPress={() => setRetryKey((k) => k + 1)} hitSlop={8} accessibilityRole="button" accessibilityLabel={tx(C.retry, lang)}>
+        <Txt w={600} size={12.5} color={th.blue}>
+          {tx(C.retry, lang)}
+        </Txt>
+      </Pressable>
+    </View>
   );
 }
 

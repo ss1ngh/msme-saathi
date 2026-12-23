@@ -67,6 +67,7 @@ export interface State {
   counsellor: string | null;
   seenCaseMsgs: string[];
   online: boolean;
+  connecting: boolean;
   busy: boolean;
   queue: QueueItem[];
   rated: Record<string, boolean>;
@@ -114,6 +115,7 @@ const initial: State = {
   counsellor: null,
   seenCaseMsgs: [],
   online: true,
+  connecting: false,
   busy: false,
   queue: [],
   rated: {},

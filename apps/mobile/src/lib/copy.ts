@@ -52,6 +52,7 @@ export const C = {
   whichDoc: { en: "What is this document?", hi: "यह कौन सा दस्तावेज़ है?" },
   fullNumbers: { en: "Full numbers are never stored.", hi: "पूरा नंबर सहेजा नहीं जाता।" },
   offline: { en: "Offline · checklists still work. We’ll sync when you’re back.", hi: "ऑफ़लाइन · चेकलिस्ट फिर भी चलेंगी। नेटवर्क आने पर सिंक होगा।" },
+  connecting: { en: "Connecting to server…", hi: "सर्वर से जुड़ रहे हैं…" },
   offlineAnswer: { en: "Answered on your phone (offline rules)", hi: "आपके फ़ोन पर जवाब (ऑफ़लाइन नियम)" },
   offlineHandoff: {
     en: "You’re offline. I’ll create your counsellor request as soon as the connection is back.",

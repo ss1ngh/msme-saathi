@@ -359,7 +359,7 @@ export async function downloadPack(): Promise<boolean> {
     const out = await task.downloadAsync();
     removeMsg(working);
     const uri = (out as unknown as { uri?: string })?.uri || dest.uri;
-    set((x) => ({ flags: { ...x.flags, pack: true }, online: true }));
+    set((x) => ({ flags: { ...x.flags, pack: true }, online: true, connecting: false }));
     addMsg({ role: "bot", text: tx(C.packReady, lang).replace("{f}", name) });
     success();
     if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: name, UTI: "com.adobe.pdf" });
