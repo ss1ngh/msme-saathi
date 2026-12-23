@@ -2,7 +2,7 @@
   "expo": {
     "name": "MSME Saathi",
     "slug": "msme-saathi",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "saathi",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "ai.aionos.msmesaathi",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#F1F2FB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

@@ -48,6 +48,14 @@ describe("rules engine", () => {
   it("gt40 adds GST certificate to the credit checklist", () => {
     expect(Object.keys(docsState({ ...PERSONAS.meena, turn: "gt40" }, []))).toContain("gstc");
   });
+  it("declaring Udyam registered still requires uploading the certificate and KYC", () => {
+    const none = docsState({ ...PERSONAS.meena, udyam: "yes" }, []);
+    expect(none.udyam).toBe(false);
+    expect(none.kyc).toBe(false);
+    const uploaded = docsState({ ...PERSONAS.meena, udyam: "yes" }, ["udyam", "kyc"]);
+    expect(uploaded.udyam).toBe(true);
+    expect(uploaded.kyc).toBe(true);
+  });
   it("Mudra tiers", () => {
     expect(mudraTier(50000).en).toMatch(/^Shishu/);
     expect(mudraTier(1000000).en).toMatch(/^Tarun \(/);
