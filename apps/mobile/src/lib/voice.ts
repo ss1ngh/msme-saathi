@@ -16,12 +16,20 @@ import { get } from "./store";
 export type VoiceState = "idle" | "listening" | "transcribing" | "sending";
 export const MAX_SECONDS = 30;
 
+const RECORDING_OPTIONS = {
+  ...RecordingPresets.HIGH_QUALITY,
+  isMeteringEnabled: true,
+  android: { ...RecordingPresets.HIGH_QUALITY.android, audioSource: "voice_recognition" as const },
+};
+
 export function useVoice(onNotice: (msg: string) => void) {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder(RECORDING_OPTIONS);
   const [state, setState] = useState<VoiceState>("idle");
   const [seconds, setSeconds] = useState(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const cancelled = useRef(false);
+  const metered = useRef(false);
+  const heardSpeech = useRef(false);
   const t = (o: { en: string; hi: string }) => tx(o, get().lang);
 
   const clearTick = () => {
@@ -44,6 +52,12 @@ export function useVoice(onNotice: (msg: string) => void) {
     if (!uri) {
       setState("idle");
       onNotice(t(C.voiceFailed));
+      return;
+    }
+    // A call / screen-share can hold the microphone and record digital silence; don't send silence to Whisper.
+    if (metered.current && !heardSpeech.current) {
+      setState("idle");
+      onNotice(t(C.voiceSilent));
       return;
     }
     setState("transcribing");
@@ -81,7 +95,9 @@ export function useVoice(onNotice: (msg: string) => void) {
     }
     try {
       cancelled.current = false;
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      metered.current = false;
+      heardSpeech.current = false;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
       await recorder.prepareToRecordAsync();
       recorder.record();
       setSeconds(0);
@@ -90,6 +106,11 @@ export function useVoice(onNotice: (msg: string) => void) {
       tick.current = setInterval(() => {
         const s = Math.floor((Date.now() - t0) / 1000);
         setSeconds(s);
+        const level = recorder.getStatus().metering;
+        if (typeof level === "number" && Number.isFinite(level)) {
+          metered.current = true;
+          if (level > -50) heardSpeech.current = true;
+        }
         if (s >= MAX_SECONDS) finish();
       }, 250);
     } catch {

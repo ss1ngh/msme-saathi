@@ -31,6 +31,14 @@ describe("WhisperSTT", () => {
     expect(body.get("model")).toBe("whisper-large-v3");
   });
 
+  it("drops Whisper silence hallucinations such as 'You'", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply("You")));
+    const stt = getSTT();
+    expect(await stt!.transcribe(Buffer.from("audio"), "audio/m4a", "en")).toBe("");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply("Thank you.")));
+    expect(await stt!.transcribe(Buffer.from("audio"), "audio/m4a", "en")).toBe("");
+  });
+
   it("retries with Hindi when auto-detect returns Urdu script", async () => {
     const fetchMock = vi
       .fn()

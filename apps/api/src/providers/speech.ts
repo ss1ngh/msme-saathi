@@ -154,15 +154,41 @@ class AzureTTS implements TTS {
 /* ---------------- OpenAI-compatible Whisper (/audio/transcriptions) ----------------
  * Covers a self-hosted Whisper in an Indian data centre (faster-whisper-server, vLLM, whisper.cpp server)
  * or Azure OpenAI Whisper in Central India.                                                                 */
+/** Whisper often hallucinates short stock phrases ("You", "Thank you") on silent audio. */
+const HALLUCINATIONS = new Set([
+  "you",
+  "thank you",
+  "thanks",
+  "thank you very much",
+  "bye",
+  "goodbye",
+  "okay",
+  "ok",
+  "hmm",
+  "mm",
+]);
+
+export function sanitizeTranscript(text: string): string {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+  const normalized = trimmed
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!normalized || HALLUCINATIONS.has(normalized)) return "";
+  return trimmed;
+}
+
 class WhisperSTT implements STT {
   provider = "openai_compatible_whisper";
   model = env("WHISPER_MODEL", "whisper-large-v3");
   async transcribe(audio: Bytes, mime: string, lang: Lang): Promise<string> {
     const pinned = lang === "hi" ? "hi" : undefined;
-    const text = await this.call(audio, mime, this.model, pinned);
+    const text = sanitizeTranscript(await this.call(audio, mime, this.model, pinned));
     // Hindi speech is sometimes auto-detected as Urdu and returned in Urdu script; retry pinned to Hindi.
     if (lang !== "hi" && /[\u0600-\u06FF]/.test(text)) {
-      const hiText = await this.call(audio, mime, this.model, "hi");
+      const hiText = sanitizeTranscript(await this.call(audio, mime, this.model, "hi"));
       if (hiText && !/[\u0600-\u06FF]/.test(hiText)) return hiText;
     }
     return text;
