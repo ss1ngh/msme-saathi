@@ -1,6 +1,6 @@
 /** One chat row. Memoised: a new message never re-renders older rows. */
 import React, { memo, useEffect, useRef, useState } from "react";
-import { Animated, Image, View } from "react-native";
+import { Animated, Image, Pressable, View } from "react-native";
 import { tx } from "@saathi/shared";
 import { Btn, Icon, Pill, Shimmer, SourceChip, Txt } from "../ui";
 import { CardView, Rating, Sub } from "../cards/Cards";
@@ -11,6 +11,7 @@ import { C } from "@/lib/copy";
 import { onSpeaking, speak, stopSpeaking } from "@/lib/speech";
 import { MsgLang, updateMsg, useLang, type Msg } from "@/lib/store";
 import { R, useTheme } from "@/lib/theme";
+import { retryUpload } from "@/lib/chat";
 
 /** Typing / reading / preparing indicator, shown within one frame of sending. */
 function Status({ kind }: { kind: string }) {
@@ -94,12 +95,23 @@ export const MessageItem = memo(function MessageItem({ msg }: { msg: Msg }) {
 
   if (msg.role === "user") {
     return (
-      <View style={{ alignSelf: "flex-end", maxWidth: "84%", alignItems: "flex-end", gap: 4 }}>
+      <View style={{ alignSelf: "flex-end", maxWidth: "84%", alignItems: "flex-end", gap: 4, position: "relative" }}>
         {msg.image ? <Image source={{ uri: msg.image }} style={{ width: 180, height: 220, borderRadius: 12, backgroundColor: th.line }} resizeMode="cover" accessibilityLabel="Uploaded photo" /> : null}
         {msg.fileName ? (
           <View style={{ backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, borderRadius: 12, padding: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name="document-outline" size={18} /><Txt size={13}>{msg.fileName}</Txt></View>
           </View>
+        ) : null}
+        {msg.uploadFailed ? (
+          <Pressable
+            onPress={() => retryUpload(msg.id)}
+            accessibilityRole="button"
+            accessibilityLabel={tx(C.retry, lang)}
+            hitSlop={8}
+            style={{ position: "absolute", right: 6, top: 6, width: 34, height: 34, borderRadius: 17, backgroundColor: th.surface, borderWidth: 1, borderColor: th.line, alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="refresh" size={18} color={th.blue} />
+          </Pressable>
         ) : null}
         {msg.progress != null ? (
           <View style={{ width: 180, height: 5, borderRadius: 3, backgroundColor: th.line, overflow: "hidden" }} accessibilityLabel={`${tx(C.uploading, lang)} ${Math.round(msg.progress * 100)}%`}>

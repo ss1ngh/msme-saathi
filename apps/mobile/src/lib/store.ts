@@ -9,7 +9,13 @@ import Constants from "expo-constants";
 import { docsState, type Card, type DocKey, type DocsState, type JourneyFlags, type Lang, type PartnerChannel, type Profile, type SourceRef } from "@saathi/shared";
 
 export type Role = "user" | "bot" | "counsellor" | "system";
-export interface Msg {
+export interface UploadFile {
+  uri: string;
+  name: string;
+  type: string;
+  isImage: boolean;
+  size?: number;
+}export interface Msg {
   id: string;
   role: Role;
   ts: number;
@@ -32,6 +38,9 @@ export interface Msg {
   resolved?: boolean;
   /** For upload bubbles: 0–1 progress while uploading. */
   progress?: number;
+  /** Source file kept so a failed/interrupted upload can be retried. */
+  upload?: UploadFile & { expect?: DocKey };
+  uploadFailed?: boolean;
   /** Rating card journey key. */
   rating?: { journey: string; value?: number };
   /** Cash-flow form already submitted. */

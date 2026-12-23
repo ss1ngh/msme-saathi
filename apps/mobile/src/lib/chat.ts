@@ -23,7 +23,7 @@ import { api, ApiError, baseUrl, enqueue, ensureSession, flushQueue, uploadMulti
 import { C } from "./copy";
 import { speak } from "./speech";
 import { success } from "./haptics";
-import { addMsg, get, removeMsg, set, uid, updateMsg, type Msg } from "./store";
+import { addMsg, get, removeMsg, set, uid, updateMsg, type Msg, type UploadFile } from "./store";
 
 const kb = kbFromJson();
 const L = () => get().lang;
@@ -271,26 +271,23 @@ export function watchCase() {
 }
 
 /* ---------------- documents ---------------- */
-export interface PickedFile {
-  uri: string;
-  name: string;
-  type: string;
-  isImage: boolean;
-  size?: number;
-}
+export type PickedFile = UploadFile;
 
-export async function uploadDocument(f: PickedFile) {
+export async function uploadDocument(f: PickedFile, retryId?: string) {
   const s = get();
-  const expect = s.expectDoc;
-  set({ expectDoc: null });
-  const bubble = addMsg({ role: "user", image: f.isImage ? f.uri : undefined, fileName: f.isImage ? undefined : f.name, progress: 0, text: f.size ? `${Math.round(f.size / 1024)} KB` : undefined });
+  const existing = retryId ? s.messages.find((m) => m.id === retryId) : undefined;
+  const expect: DocKey | null | undefined = retryId ? existing?.upload?.expect : s.expectDoc;
+  if (!retryId) set({ expectDoc: null });
+  const bubble = retryId
+    ? (updateMsg(retryId, { progress: 0, uploadFailed: false }), retryId)
+    : addMsg({ role: "user", image: f.isImage ? f.uri : undefined, fileName: f.isImage ? undefined : f.name, progress: 0, text: f.size ? `${Math.round(f.size / 1024)} KB` : undefined, upload: { uri: f.uri, name: f.name, type: f.type, isImage: f.isImage, size: f.size, expect: expect || undefined } });
   const typing = addMsg({ role: "system", text: "__reading__" });
   try {
     await ensureSession();
     const fields: Record<string, string> = { lang: s.lang };
     if (expect) fields.type = expect;
     const r = await uploadMultipart<{ status: string; cards: Card[]; docs: DocsState; type: string; document_id: string }>("/v1/documents", f, fields, (p) => updateMsg(bubble, { progress: p }));
-    updateMsg(bubble, { progress: undefined });
+    updateMsg(bubble, { progress: undefined, uploadFailed: false });
     removeMsg(typing);
     set((x) => ({ docs: { ...x.docs, ...r.docs } }));
     const cards = r.cards;
@@ -302,15 +299,25 @@ export async function uploadDocument(f: PickedFile) {
     }
   } catch (e) {
     removeMsg(typing);
-    updateMsg(bubble, { progress: undefined });
-    if (expect && e instanceof ApiError && e.offline) {
-      // Offline: tick from the user's explicit checklist choice so the journey continues; it syncs as a chat later.
-      set((x) => ({ docs: { ...x.docs, [expect]: true } }));
-      addMsg({ role: "bot", offline: true, cards: [{ type: "doc_result", ok: true, text: { en: `Marked on this phone: ${DOCS[expect].en}. It will be checked when you’re back online.`, hi: `इस फ़ोन पर दर्ज: ${DOCS[expect].hi}। नेटवर्क आने पर जाँचा जाएगा।` }, details: [] }] });
-    } else if (e instanceof ApiError && e.status === 415) addMsg({ role: "bot", text: t({ en: e.message, hi: "कृपया फ़ोटो (JPEG/PNG) या PDF भेजें।" }) });
-    else if (e instanceof ApiError && e.status === 413) addMsg({ role: "bot", text: t({ en: "File is larger than 10 MB. Please send a smaller PDF or a photo.", hi: "फ़ाइल 10 MB से बड़ी है। छोटी PDF या फ़ोटो भेजें।" }) });
-    else addMsg({ role: "bot", text: t(C.uploadFailed) + (e instanceof ApiError && e.status ? ` (${e.status} ${e.code})` : "") });
+    if (e instanceof ApiError && e.offline) {
+      updateMsg(bubble, { progress: undefined, uploadFailed: true });
+      addMsg({ role: "bot", text: t(C.uploadFailed) });
+    } else {
+      updateMsg(bubble, { progress: undefined, uploadFailed: false });
+      if (e instanceof ApiError && e.status === 415) addMsg({ role: "bot", text: t({ en: e.message, hi: "कृपया फ़ोटो (JPEG/PNG) या PDF भेजें।" }) });
+      else if (e instanceof ApiError && e.status === 413) addMsg({ role: "bot", text: t({ en: "File is larger than 10 MB. Please send a smaller PDF or a photo.", hi: "फ़ाइल 10 MB से बड़ी है। छोटी PDF या फ़ोटो भेजें।" }) });
+      else addMsg({ role: "bot", text: t(C.uploadFailed) + (e instanceof ApiError && e.status ? ` (${e.status} ${e.code})` : "") });
+    }
   }
+}
+
+/** Restart an interrupted/failed upload from the file bubble's retry icon. */
+export function retryUpload(msgId: string) {
+  const m = get().messages.find((x) => x.id === msgId);
+  const u = m?.upload;
+  if (!u || m?.progress != null) return;
+  const { uri, name, type, isImage, size } = u;
+  uploadDocument({ uri, name, type, isImage, size }, msgId);
 }
 
 export async function tagDocument(msgId: string, uploadId: string, type: DocKey) {

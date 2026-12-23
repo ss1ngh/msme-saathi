@@ -1,4 +1,5 @@
 /** App endpoints (/v1). Authenticated with the device session token from POST /v1/sessions. */
+import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../db";
 import { DEMO_MODE } from "../env";
@@ -7,7 +8,7 @@ import { getSTT, getTTS } from "../providers/speech";
 import { getOCRChain } from "../providers/ocr";
 import { renderPack, packFilename } from "../pdf/pack";
 import { detectLang, translate } from "../server/translate";
-import { encryptToDisk } from "../server/crypto";
+import { encryptToDisk, removeFile } from "../server/crypto";
 import { applyReading, CHECKLIST_TYPES } from "../server/documents";
 import { audit, logEvent } from "../server/events";
 import { newSessionId, requireSession, sessionToken } from "../server/auth";
@@ -209,22 +210,41 @@ export default async function appRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const sid = req.sessionId!;
       const t0 = Date.now();
-      const f = await req.file({ limits: { fileSize: 10_000_000 } });
+      let f;
+      try {
+        f = await req.file({ limits: { fileSize: 10_000_000 } });
+      } catch {
+        return reply.code(400).send({ error: "upload_incomplete" });
+      }
       if (!f) return reply.code(400).send({ error: "no_file" });
       const fields = f.fields as Record<string, { value?: string } | undefined>;
       const lang = langOf(fields.lang?.value);
       const preType = fields.type?.value && CHECKLIST_TYPES.includes(fields.type.value) ? fields.type.value : null;
-      const buf = await f.toBuffer();
+      let buf: Buffer;
+      try {
+        buf = await f.toBuffer();
+      } catch {
+        return reply.code(400).send({ error: "upload_incomplete" });
+      }
       if (f.file.truncated) return reply.code(413).send({ error: "too_large", message: "File is larger than 10 MB." });
+      if (f.file.readableEnded === false) return reply.code(400).send({ error: "upload_incomplete" });
       const mime = sniffMime(buf, f.mimetype, f.filename);
       if (!mime) {
         req.log.warn({ declared: f.mimetype, filename: f.filename, size: buf.length }, "unsupported upload type");
         return reply.code(415).send({ error: "unsupported_type", message: "Please send a photo (JPEG/PNG) or a PDF." });
       }
-      const doc = await db.document.create({
-        data: { sessionId: sid, typ: "pending", status: "pending", method: "pending", mime, sizeBytes: buf.length, expiresAt: new Date(Date.now() + (DEMO_MODE ? 24 : 24 * 30) * 3600_000) },
-      });
-      await db.document.update({ where: { id: doc.id }, data: { filePath: encryptToDisk(doc.id, buf) } });
+      // Only a complete upload reaches the database: write the encrypted file first, then insert the row.
+      const docId = crypto.randomUUID();
+      const filePath = encryptToDisk(docId, buf);
+      let doc;
+      try {
+        doc = await db.document.create({
+          data: { id: docId, sessionId: sid, typ: "pending", status: "pending", method: "pending", mime, sizeBytes: buf.length, filePath, expiresAt: new Date(Date.now() + (DEMO_MODE ? 24 : 24 * 30) * 3600_000) },
+        });
+      } catch (e) {
+        removeFile(filePath);
+        throw e;
+      }
       await logEvent({ type: "document_uploaded", sessionId: sid, lang, channel: "upload", docType: preType });
 
       // Pre-selected from a checklist "Upload" button: trust the user's choice, still screen legibility if a reader exists.
