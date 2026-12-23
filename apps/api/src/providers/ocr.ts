@@ -85,6 +85,23 @@ function last4Of(value: string): string | undefined {
   return compact ? compact.slice(-4) : undefined;
 }
 
+/** Tesseract's Hindi model often returns Devanagari digits for ASCII digits. */
+function normalizeDigits(raw: string): string {
+  return raw.replace(/[०-९]/g, (d) => String("०१२३४५६७८९".indexOf(d)));
+}
+
+function cleanBranch(value: string | undefined): string | undefined {
+  let text = clean(value);
+  if (!text) return undefined;
+  text = text
+    .split(/\s+[-–—]\s+|\s*\|\s*|\s+(?=(?:IFSC|MICR|SWIFT|Account|A\/C|Bank\s*Name|Branch)\b)/i)[0]
+    .replace(/[^\p{L}\p{N} .&'()\/,-]/gu, "")
+    .replace(/[,\s-]+$/, "")
+    .trim();
+  if (!text || !/[A-Za-z\u0900-\u097F]{2}/.test(text) || /\d{7,}/.test(text)) return undefined;
+  return text.slice(0, 60);
+}
+
 function extractName(raw: string, type: string): string | undefined {
   if (type === "bank") {
     const holder = firstMatch(raw, [
@@ -183,7 +200,7 @@ function extractFields(raw: string, type: string): Record<string, string> {
       /\b([A-Z][A-Za-z&. ]{2,40}\s*Bank(?:\s+of\s+[A-Za-z]+)?)\b/i,
     ]) ?? bankLine;
     set("bank_name", bank);
-    set("branch", labeled(raw, "branch\\s*(?:name|address)?|bank\\s*branch"));
+    set("branch", cleanBranch(labeled(raw, "branch\\s*(?:name|address)?|bank\\s*branch")));
     set(
       "ifsc",
       firstMatch(raw, [
@@ -233,7 +250,8 @@ function extractFields(raw: string, type: string): Record<string, string> {
 }
 
 /** Keyword classifier for OCR text (exported for tests). */
-export function classifyText(raw: string): OcrResult {
+export function classifyText(rawInput: string): OcrResult {
+  const raw = normalizeDigits(rawInput);
   const t = raw.toLowerCase();
   const words = (t.match(/[a-zऀ-ॿ]{3,}/g) || []).length;
   const rules: [string, RegExp][] = [

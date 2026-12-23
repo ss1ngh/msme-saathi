@@ -19,6 +19,7 @@ export function maskValue(s: string): string {
 
 export function maskText(text: string): string {
   return String(text ?? "")
+    .replace(/[०-९]/g, (d) => String("०१२३४५६७८९".indexOf(d)))
     .replace(UDYAM, (m) => "UDYAM-XX-XX-XXX" + m.slice(-4))
     .replace(AADHAAR, (m) => maskValue(m))
     .replace(PAN, (m) => maskValue(m))
