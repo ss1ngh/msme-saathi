@@ -12,6 +12,7 @@ import {
 } from "@expo-google-fonts/noto-sans-devanagari";
 import { ScreenError, ToastHost } from "@/components/misc";
 import { UploadHost } from "@/components/UploadSheet";
+import { CounsellorPopup } from "@/components/chat/CounsellorPopup";
 import { hydrate, useStore } from "@/lib/store";
 import { flushQueue } from "@/lib/api";
 import { setupNotifications } from "@/lib/notify";
@@ -63,6 +64,7 @@ export default function Root() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="source/[id]" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
       </Stack>
+      <CounsellorPopup />
       <UploadHost />
       <ToastHost />
     </View>

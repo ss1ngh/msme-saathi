@@ -149,7 +149,7 @@ export async function createCase(sessionId: string, question: string, lang: Lang
   return { caseId, reused: false, card: referralCard(c, who.role, who.sla) };
 }
 
-export function caseView(c: { id: string; status: string; lang: string; question: string; owner: string; ownerName: string; ownerId: string; sla: string; slaDue: Date; context: string; counsellor: string | null; partner: string; createdAt: Date; acceptedAt: Date | null; closedAt: Date | null; sessionId: string }) {
+export function caseView(c: { id: string; status: string; lang: string; question: string; owner: string; ownerName: string; ownerId: string; sla: string; slaDue: Date; context: string; counsellor: string | null; closedBy?: string | null; partner: string; createdAt: Date; acceptedAt: Date | null; closedAt: Date | null; sessionId: string }) {
   let context: Record<string, unknown> = {};
   try {
     context = JSON.parse(c.context);
@@ -162,6 +162,7 @@ export function caseView(c: { id: string; status: string; lang: string; question
     question: c.question,
     owner: { id: c.ownerId, role: c.owner, name: c.ownerName },
     counsellor: c.counsellor,
+    closed_by: c.closedBy ?? null,
     sla: c.sla,
     sla_due: c.slaDue.toISOString(),
     partner_channel: c.partner,

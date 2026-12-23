@@ -146,8 +146,10 @@ export async function openCase(question: string, channel = "tap", fromQueue = fa
   try {
     await ensureSession();
     const r = await api<{ case_id: string; card: Card }>("/v1/cases", { body: { question, lang: L(), channel } });
-    addMsg({ role: "bot", cards: [r.card], spoken: `${t(C.referralCreated)}. ${t(C.caseId)} ${r.case_id}.` });
-    set((x) => ({ caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open" }));
+    const hi = `${C.referralCreated.hi}. ${C.caseId.hi} ${r.case_id}.`;
+    const en = `${C.referralCreated.en}. ${C.caseId.en} ${r.case_id}.`;
+    addMsg({ role: "bot", cards: [r.card], spoken: L() === "hi" ? hi : en, spokenBi: { hi, en } });
+    set((x) => ({ caseId: r.case_id, caseStatus: x.caseId === r.case_id ? x.caseStatus : "open", caseClosedBy: null, counsellorMinimized: false }));
     success();
   } catch (e) {
     if (fromQueue) throw e;
@@ -159,7 +161,7 @@ export async function openCase(question: string, channel = "tap", fromQueue = fa
 }
 
 /* ---------------- live case: SSE with polling fallback ---------------- */
-type CaseSnap = { id: string; status: string; counsellor: string | null; owner: { name: string }; messages: { id: string; sender: string; text: string }[] };
+type CaseSnap = { id: string; status: string; counsellor: string | null; closed_by?: string | null; owner: { name: string }; messages: { id: string; sender: string; text: string }[] };
 
 function applyCase(c: CaseSnap) {
   const s = get();
@@ -173,8 +175,9 @@ function applyCase(c: CaseSnap) {
     addMsg({ role: "system", text: t(C.closed) });
     maybeAskRating("counsellor");
   }
+  if (c.status === "closed" && s.caseStatus !== "closed") maybeAskRating("counsellor");
   for (const m of c.messages || []) applyCaseMsg({ ...m, counsellor: who });
-  set({ caseStatus: c.status, counsellor: who });
+  set({ caseStatus: c.status, counsellor: who, ...(c.status === "closed" ? { caseClosedBy: c.closed_by === "counsellor" ? "counsellor" : "user" } : {}) });
 }
 
 function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?: string | null }) {
@@ -197,7 +200,8 @@ let watching: { id: string; stop: () => void } | null = null;
 /** Subscribe to the current case until it closes. Safe to call repeatedly. */
 export function watchCase() {
   const s = get();
-  if (!s.caseId || s.caseStatus === "resolved") {
+  const terminal = s.caseStatus === "resolved" || s.caseStatus === "closed";
+  if (!s.caseId || terminal) {
     watching?.stop();
     watching = null;
     return;
@@ -214,12 +218,12 @@ export function watchCase() {
     try {
       applyCase(await api<CaseSnap>(`/v1/cases/${id}`, { timeout: 6000 }));
     } catch {}
-    if (!stopped && get().caseStatus !== "resolved") pollT = setTimeout(poll, 4000);
+    if (!stopped && get().caseStatus !== "resolved" && get().caseStatus !== "closed") pollT = setTimeout(poll, 4000);
   };
 
   const stream = async () => {
     let failures = 0;
-    while (!stopped && get().caseStatus !== "resolved") {
+    while (!stopped && get().caseStatus !== "resolved" && get().caseStatus !== "closed") {
       try {
         await ensureSession();
         ctl = new AbortController();
@@ -268,6 +272,20 @@ export function watchCase() {
       if (pollT) clearTimeout(pollT);
     },
   };
+}
+
+/** User closes the counsellor chat for both sides. */
+export async function closeCase(): Promise<boolean> {
+  const s = get();
+  if (!s.caseId || s.caseStatus === "closed") return true;
+  try {
+    await ensureSession();
+    const c = await api<CaseSnap>(`/v1/cases/${s.caseId}/close`, { method: "POST" });
+    applyCase(c);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ---------------- documents ---------------- */

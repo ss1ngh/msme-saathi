@@ -98,7 +98,7 @@ model Case {
   id         String        @id
   sessionId  String
   session    Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  status     String        @default("open") // open | in_progress | resolved
+  status     String        @default("open") // open | in_progress | resolved | closed
   lang       String
   question   String
   ownerId    String
@@ -108,6 +108,7 @@ model Case {
   slaDue     DateTime
   context    String // JSON, consented context only
   counsellor String?
+  closedBy   String? // user | counsellor (for status=closed)
   partner    String        @default("A")
   createdAt  DateTime      @default(now())
   acceptedAt DateTime?

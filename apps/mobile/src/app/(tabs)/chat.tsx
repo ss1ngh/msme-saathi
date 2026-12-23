@@ -22,6 +22,7 @@ export default function Chat() {
   const messages = useStore((s) => s.messages);
   const caseId = useStore((s) => s.caseId);
   const caseStatus = useStore((s) => s.caseStatus);
+  const caseClosedBy = useStore((s) => s.caseClosedBy);
   const pending = useStore((s) => s.pendingPrompt);
   const profile = useStore((s) => s.profile);
   const listRef = useRef<FlatList<Msg>>(null);
@@ -29,8 +30,14 @@ export default function Chat() {
   // Inverted list: newest first, so the latest message is always at the bottom without manual scrolling.
   const data = useMemo(() => {
     const hello: Msg = { id: HELLO_ID, role: "bot", ts: 0, text: tx(C.chatHello, lang), spoken: tx(C.chatHello, lang) };
-    return [...messages].reverse().concat(hello);
-  }, [messages, lang]);
+    const list = [...messages].reverse();
+    if (caseStatus === "closed" && caseClosedBy) {
+      const who = caseClosedBy === "user" ? profile?.name?.trim() || tx(C.user, lang) : tx(C.counsellor, lang);
+      list.unshift({ id: "__closed__", role: "system", ts: 0, text: tx(C.chatClosedBy, lang).replace("{n}", who) });
+    }
+    list.push(hello);
+    return list;
+  }, [messages, lang, caseStatus, caseClosedBy, profile?.name]);
 
   useEffect(() => {
     watchCase();
@@ -48,7 +55,7 @@ export default function Chat() {
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
-  }, [messages.length]);
+  }, [messages.length, caseStatus]);
 
   const renderItem = useCallback(({ item }: { item: Msg }) => <MessageItem msg={item} />, []);
   const live = caseStatus === "in_progress";

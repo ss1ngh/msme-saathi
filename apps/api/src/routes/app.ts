@@ -16,7 +16,7 @@ import { audit, logEvent } from "../server/events";
 import { newSessionId, requireSession, sessionToken } from "../server/auth";
 import { rateLimit } from "../server/ratelimit";
 import { caseView, createCase, deletePersonalData, docsOf, flagsOf, getSession, journeyOf, profileOf, setFlags, trackPlan } from "../server/state";
-import { bus } from "../server/bus";
+import { bus, publish } from "../server/bus";
 import { S, sessionAuth } from "./schemas";
 import { RULES_VERSION, derivePlan, inr, kbFromJson, normPartner, type JourneyFlags, type Lang } from "@saathi/shared";
 
@@ -363,6 +363,24 @@ export default async function appRoutes(app: FastifyInstance) {
     const c = await caseFor(req);
     return c ? caseSnapshot(c) : reply.code(404).send({ error: "not_found" });
   });
+
+  app.post(
+    "/cases/:id/close",
+    { preHandler: [requireSession, rateLimit(20)], schema: { tags: ["app"], summary: "Close the counsellor chat for both sides", security: sessionAuth } },
+    async (req, reply) => {
+      const c = await caseFor(req);
+      if (!c) return reply.code(404).send({ error: "not_found" });
+      if (c.status === "closed" || c.status === "resolved") return caseSnapshot(c);
+      const u = await db.case.update({ where: { id: c.id }, data: { status: "closed", closedBy: "user", closedAt: new Date() } });
+      await logEvent({ type: "case_closed", sessionId: c.sessionId, caseId: c.id, lang: c.lang, channel: "tap", stepKey: "chat_closed" });
+      await logEvent({ type: "step_completed", sessionId: c.sessionId, stepKey: "counsellor_session", lang: c.lang, channel: "tap" });
+      await audit({ sessionId: c.sessionId, actor: "user", action: "case", step: "close", result: `${c.id} → closed by user` });
+      publish(`case:${c.id}`, { kind: "status" });
+      publish("cases", { caseId: c.id, status: u.status });
+      const fresh = await caseFor(req);
+      return fresh ? caseSnapshot(fresh) : caseView(u);
+    },
+  );
 
   app.get(
     "/cases/:id/stream",
