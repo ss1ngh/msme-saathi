@@ -3,8 +3,8 @@
  "description": "Credit-readiness document checklist and Mudra tier pointer. Information only: no scoring, no loan decisions.",
  "kb": ["docs", "mudra", "cgtmse"],
  "documents": [
-  { "key": "kyc", "when": {}, "selfDeclared": true },
-  { "key": "udyam", "when": {}, "readyWhen": { "udyam": "yes" } },
+  { "key": "kyc", "when": {} },
+  { "key": "udyam", "when": {} },
   { "key": "bank", "when": {} },
   { "key": "itr", "when": {} },
   { "key": "cashflow", "when": {}, "template": true },
