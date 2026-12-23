@@ -8,7 +8,7 @@ import { MessageItem } from "@/components/chat/MessageItem";
 import { Composer } from "@/components/chat/Composer";
 import { Btn, type IconName } from "@/components/ui";
 import { C } from "@/lib/copy";
-import { send, watchCase } from "@/lib/chat";
+import { send } from "@/lib/chat";
 import { questionFor } from "@/lib/questions";
 import { get, set, useLang, useStore, type Msg } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
@@ -20,9 +20,6 @@ export default function Chat() {
   const th = useTheme();
   const lang = useLang();
   const messages = useStore((s) => s.messages);
-  const caseId = useStore((s) => s.caseId);
-  const caseStatus = useStore((s) => s.caseStatus);
-  const caseClosedBy = useStore((s) => s.caseClosedBy);
   const pending = useStore((s) => s.pendingPrompt);
   const profile = useStore((s) => s.profile);
   const listRef = useRef<FlatList<Msg>>(null);
@@ -30,18 +27,8 @@ export default function Chat() {
   // Inverted list: newest first, so the latest message is always at the bottom without manual scrolling.
   const data = useMemo(() => {
     const hello: Msg = { id: HELLO_ID, role: "bot", ts: 0, text: tx(C.chatHello, lang), spoken: tx(C.chatHello, lang) };
-    const list = [...messages].reverse();
-    if (caseStatus === "closed" && caseClosedBy) {
-      const who = caseClosedBy === "user" ? profile?.name?.trim() || tx(C.user, lang) : tx(C.counsellor, lang);
-      list.unshift({ id: "__closed__", role: "system", ts: 0, text: tx(C.chatClosedBy, lang).replace("{n}", who) });
-    }
-    list.push(hello);
-    return list;
-  }, [messages, lang, caseStatus, caseClosedBy, profile?.name]);
-
-  useEffect(() => {
-    watchCase();
-  }, [caseId, caseStatus]);
+    return [...messages].reverse().concat(hello);
+  }, [messages, lang]);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,10 +42,9 @@ export default function Chat() {
 
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
-  }, [messages.length, caseStatus]);
+  }, [messages.length]);
 
   const renderItem = useCallback(({ item }: { item: Msg }) => <MessageItem msg={item} />, []);
-  const live = caseStatus === "in_progress";
   const vish = lang === "hi" ? "पीएम विश्वकर्मा योजना में क्या मिलता है?" : "What does PM Vishwakarma give artisans?";
   const suggestions: { key: string; icon: IconName; label: string; q: string }[] = [
     { key: profile?.stage === "aspiring" ? "setup" : "compliance", icon: "shield-checkmark-outline", label: lang === "hi" ? (profile?.stage === "aspiring" ? "काम शुरू करना" : "अनुपालन") : profile?.stage === "aspiring" ? "Start a business" : "Compliance", q: questionFor(profile?.stage === "aspiring" ? "setup" : "compliance", lang, profile) },
@@ -69,7 +55,7 @@ export default function Chat() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: th.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <Header sub={tx(live ? C.connectedCounsellor : C.agentsSub, lang)} />
+      <Header sub={tx(C.agentsSub, lang)} />
       <OfflineBanner />
       <FlatList
         ref={listRef}
