@@ -22,7 +22,10 @@ const RECORDING_OPTIONS = {
   android: { ...RecordingPresets.HIGH_QUALITY.android, audioSource: "voice_recognition" as const },
 };
 
-export function useVoice(onNotice: (msg: string) => void) {
+export type VoiceMeta = { q_hi?: string; q_en?: string; spoken_lang?: "hi" | "en" };
+export type VoiceSend = (text: string, channel: "text" | "voice", meta?: VoiceMeta) => Promise<void> | void;
+
+export function useVoice(onNotice: (msg: string) => void, onSend?: VoiceSend) {
   const recorder = useAudioRecorder(RECORDING_OPTIONS);
   const [state, setState] = useState<VoiceState>("idle");
   const [seconds, setSeconds] = useState(0);
@@ -72,7 +75,7 @@ export function useVoice(onNotice: (msg: string) => void) {
         return;
       }
       setState("sending");
-      await send(text, "voice", { q_hi: r.text_hi || undefined, q_en: r.text_en || undefined, spoken_lang: r.spoken_lang });
+      await (onSend ?? send)(text, "voice", { q_hi: r.text_hi || undefined, q_en: r.text_en || undefined, spoken_lang: r.spoken_lang });
     } catch (e) {
       warn();
       if (e instanceof ApiError && e.code === "stt_unavailable") onNotice(t(C.voiceUnavailable));
@@ -81,7 +84,7 @@ export function useVoice(onNotice: (msg: string) => void) {
     } finally {
       setState("idle");
     }
-  }, [recorder, onNotice]);
+  }, [recorder, onNotice, onSend]);
 
   const start = useCallback(async () => {
     if (state !== "idle") return;

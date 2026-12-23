@@ -41,7 +41,6 @@ export default function Root() {
 
   useEffect(() => {
     hydrate().then(() => flushQueue());
-    setupNotifications().catch(() => {});
     // Never hold the splash longer than 2.5 s, even if fonts are slow: system fonts are a fine fallback.
     const t = setTimeout(() => setTimedOut(true), 2500);
     return () => clearTimeout(t);
@@ -49,7 +48,10 @@ export default function Root() {
 
   const ready = hydrated && (fontsLoaded || !!fontError || timedOut);
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    if (!ready) return;
+    SplashScreen.hideAsync().catch(() => {});
+    // After the Stack is mounted so a notification cold-start tap can route to My Action Plan.
+    setupNotifications().catch(() => {});
   }, [ready]);
   if (!ready) return null;
 

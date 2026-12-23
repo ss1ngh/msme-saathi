@@ -200,12 +200,30 @@ function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?
   if (m.sender !== "counsellor") return;
   const hiText = /[\u0900-\u097F]/.test(m.text);
   const id = addCounsellorMsg({ role: "counsellor", text: m.text, counsellor: m.counsellor || s.counsellor || t(C.counsellor), spoken: m.text, lang: hiText ? "hi" : "en", spokenBi: hiText ? { hi: m.text, en: "" } : { hi: "", en: m.text } });
-  // Other language for the second line and the second 🔊 chip; skipped silently if unavailable.
-  api<{ text: string | null }>("/v1/translate", { body: { text: m.text, to: hiText ? "en" : "hi" }, timeout: 10_000 })
+  ensureCounsellorTranslation(id, m.text, hiText ? "hi" : "en");
+}
+
+const translating = new Set<string>();
+/** Fetch the other language for a counsellor message (also repairs older persisted messages). */
+export function ensureCounsellorTranslation(id: string, text: string, sourceLang: Lang = /[\u0900-\u097F]/.test(text) ? "hi" : "en") {
+  const msg = get().counsellorMessages.find((m) => m.id === id);
+  if (!msg || !text.trim()) return;
+  const expected = sourceLang === "hi" ? (msg.alt ? { hi: text, en: msg.alt } : null) : msg.alt ? { hi: msg.alt, en: text } : null;
+  if (msg.alt) {
+    if (expected && (!msg.spokenBi?.hi || !msg.spokenBi?.en)) updateCounsellorMsg(id, { spokenBi: expected });
+    return;
+  }
+  if (translating.has(id)) return;
+  translating.add(id);
+  const to: Lang = sourceLang === "hi" ? "en" : "hi";
+  api<{ text: string | null }>("/v1/translate", { body: { text, to }, timeout: 10_000 })
     .then((tr) => {
-      if (tr.text && tr.text !== m.text) updateCounsellorMsg(id, { alt: tr.text, spokenBi: hiText ? { hi: m.text, en: tr.text } : { hi: tr.text, en: m.text } });
+      const alt = (tr.text || "").trim();
+      if (!alt || alt === text) return;
+      updateCounsellorMsg(id, { alt, spokenBi: sourceLang === "hi" ? { hi: text, en: alt } : { hi: alt, en: text } });
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => translating.delete(id));
 }
 
 let watching: { id: string; stop: () => void } | null = null;
