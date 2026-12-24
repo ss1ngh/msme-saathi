@@ -204,6 +204,23 @@ function applyCaseMsg(m: { id: string; sender: string; text: string; counsellor?
 }
 
 const translating = new Set<string>();
+const translationRetries = new Map<string, ReturnType<typeof setTimeout>>();
+const translationAttempts = new Map<string, number>();
+const RETRY_DELAYS = [3000, 10000, 30000, 60000, 120000];
+
+/** Retry a failed/empty translation with backoff; a later success updates the bubble and TTS chips. */
+function scheduleTranslationRetry(id: string, text: string, sourceLang: Lang) {
+  if (translationRetries.has(id)) return;
+  const n = translationAttempts.get(id) || 0;
+  if (n >= RETRY_DELAYS.length) return;
+  translationAttempts.set(id, n + 1);
+  const timer = setTimeout(() => {
+    translationRetries.delete(id);
+    ensureCounsellorTranslation(id, text, sourceLang);
+  }, RETRY_DELAYS[n]);
+  translationRetries.set(id, timer);
+}
+
 /** Fetch the other language for a counsellor message (also repairs older persisted messages). */
 export function ensureCounsellorTranslation(id: string, text: string, sourceLang: Lang = /[\u0900-\u097F]/.test(text) ? "hi" : "en") {
   const msg = get().counsellorMessages.find((m) => m.id === id);
@@ -211,19 +228,39 @@ export function ensureCounsellorTranslation(id: string, text: string, sourceLang
   const expected = sourceLang === "hi" ? (msg.alt ? { hi: text, en: msg.alt } : null) : msg.alt ? { hi: msg.alt, en: text } : null;
   if (msg.alt) {
     if (expected && (!msg.spokenBi?.hi || !msg.spokenBi?.en)) updateCounsellorMsg(id, { spokenBi: expected });
+    const timer = translationRetries.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      translationRetries.delete(id);
+    }
+    translationAttempts.delete(id);
     return;
   }
-  if (translating.has(id)) return;
+  if (translating.has(id) || translationRetries.has(id)) return;
   translating.add(id);
   const to: Lang = sourceLang === "hi" ? "en" : "hi";
   api<{ text: string | null }>("/v1/translate", { body: { text, to }, timeout: 10_000 })
     .then((tr) => {
       const alt = (tr.text || "").trim();
-      if (!alt || alt === text) return;
+      if (!alt) {
+        scheduleTranslationRetry(id, text, sourceLang);
+        return;
+      }
+      translationAttempts.delete(id);
+      if (alt === text) return;
       updateCounsellorMsg(id, { alt, spokenBi: sourceLang === "hi" ? { hi: text, en: alt } : { hi: alt, en: text } });
     })
-    .catch(() => {})
+    .catch(() => scheduleTranslationRetry(id, text, sourceLang))
     .finally(() => translating.delete(id));
+}
+
+/** Translate every persisted counsellor message that is still missing a language (e.g. after hydrate). */
+export function backfillCounsellorTranslations() {
+  for (const m of get().counsellorMessages) {
+    if (m.role !== "counsellor" || !m.text?.trim()) continue;
+    const sourceLang: Lang = m.lang ?? (/[\u0900-\u097F]/.test(m.text) ? "hi" : "en");
+    if (!m.alt || !m.spokenBi?.hi || !m.spokenBi?.en) ensureCounsellorTranslation(m.id, m.text, sourceLang);
+  }
 }
 
 let watching: { id: string; stop: () => void } | null = null;

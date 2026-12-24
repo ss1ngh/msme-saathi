@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tx } from "@saathi/shared";
 import { Icon } from "../ui";
 import { C } from "@/lib/copy";
-import { watchCase } from "@/lib/chat";
+import { backfillCounsellorTranslations, watchCase } from "@/lib/chat";
 import { counsellorChatActive, set, useLang, useStore } from "@/lib/store";
 import { useTheme } from "@/lib/theme";
 import { tap } from "@/lib/haptics";
@@ -20,6 +20,12 @@ export function CounsellorHost() {
   const caseStatus = useStore((s) => s.caseStatus);
   const minimized = useStore((s) => s.counsellorMinimized);
   const active = useStore(counsellorChatActive);
+  const hydrated = useStore((s) => s.hydrated);
+
+  // Repair older persisted counsellor messages that never got the other language.
+  useEffect(() => {
+    if (hydrated) backfillCounsellorTranslations();
+  }, [hydrated]);
 
   // Keep listening for the counsellor's first reply and later messages from any app screen.
   useEffect(() => {
