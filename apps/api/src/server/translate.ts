@@ -14,10 +14,19 @@ export const looksHinglish = looksHinglishLocal;
 export const hasArabic = (t: string) => ARABIC.test(t);
 export const hasDevanagari = (t: string) => DEVANAGARI.test(t);
 
+/**
+ * Translation is a small helper call, not chat: when the app LLM is off (LLM_PROVIDER=none, rules engine only)
+ * reuse the separately configured extraction provider (e.g. FINANCIAL_LLM_PROVIDER=openai_compatible) so
+ * counsellor messages and STT still get their other language.
+ */
+function getTranslateLLM() {
+  return getLLM() ?? getLLM("financial");
+}
+
 async function ask(key: string, prompt: string): Promise<string | null> {
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  const llm = getLLM();
+  const llm = getTranslateLLM();
   if (!llm) return null;
   try {
     const out = (await llm.text(prompt, { tier: "router", maxTokens: 600 })).trim().replace(/^["“]|["”]$/g, "");
@@ -77,7 +86,7 @@ export async function detectLang(raw: string): Promise<Detected> {
   const hit = cache.get(key);
   let out = hit;
   if (out === undefined) {
-    const llm = getLLM();
+    const llm = getTranslateLLM();
     if (llm) {
       try {
         out = (await llm.text(
